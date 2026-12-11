@@ -16,7 +16,11 @@
             </div>
             <div class="mb-3">
                 <label asp-for="Password" class="form-label"></label>
-                <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                <div class="input-group">
+                    <input asp-for="Password" class="form-control" autocomplete="current-password" />
+                    <button type="button" class="btn btn-outline-secondary" data-toggle-password="Password"
+                            aria-label="Show password" aria-pressed="false"></button>
+                </div>
                 <span asp-validation-for="Password" class="text-danger"></span>
             </div>
             <button type="submit" class="btn btn-primary w-100">Log in</button>
@@ -29,4 +33,5 @@
 
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+    <script src="~/js/password-ui.js" asp-append-version="true"></script>
 }
