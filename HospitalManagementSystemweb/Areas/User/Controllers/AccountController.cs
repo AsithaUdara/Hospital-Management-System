@@ -342,6 +342,22 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             var result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
             if (!result.Succeeded)
             {
+                // SC-A02 (POL-AUTH-05): a wrong current password counts as a failed sign-in, so
+                // someone using a stolen session cannot guess the password here without limit.
+                // On the 5th failure the account locks and every session, this one included, ends.
+                if (result.Errors.Any(e => e.Code == nameof(IdentityErrorDescriber.PasswordMismatch)))
+                {
+                    await _userManager.AccessFailedAsync(user);
+                    if (await _userManager.IsLockedOutAsync(user))
+                    {
+                        _logger.LogWarning("User {UserId} locked out after wrong current passwords on Change password.", user.Id);
+                        await EndOtherSessionsAsync(user);
+                        await _signInManager.SignOutAsync();
+                        TempData["error"] = "Your account has been locked for 15 minutes after too many failed attempts.";
+                        return RedirectToAction(nameof(Login));
+                    }
+                }
+
                 foreach (var error in result.Errors)
                 {
                     // One generic message for a wrong current password; policy errors are shown as they are.
@@ -353,6 +369,9 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                 await SetMustChangeNoticeAsync();
                 return View(model);
             }
+
+            // The current password was correct: clear earlier failed attempts.
+            await _userManager.ResetAccessFailedCountAsync(user);
 
             // SC-A02 (POL-AUTH-10): the forced first change is done; lift the requirement.
             var mustChangeClaims = (await _userManager.GetClaimsAsync(user))

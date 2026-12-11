@@ -12,5 +12,8 @@ namespace HospitalManagementSystemweb.Security
 
         // All roles the seeder makes sure exist.
         public static readonly string[] All = { Admin, Doctor, Receptionist, Patient };
+
+        // SC-A03: staff roles. Every account in one of these must use authenticator sign-in.
+        public static readonly string[] Staff = { Admin, Doctor, Receptionist };
     }
 }

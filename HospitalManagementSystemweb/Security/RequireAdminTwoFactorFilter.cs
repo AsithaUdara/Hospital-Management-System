@@ -7,13 +7,14 @@ using Microsoft.AspNetCore.Mvc.ViewFeatures;
 
 namespace HospitalManagementSystemweb.Security
 {
-    // SC-A03: administrators must have authenticator (TOTP) sign-in enabled.
-    // A signed-in Admin without it is sent to the set-up page for every request,
-    // except the pages needed to set it up or to sign out.
-    // Once enabled, every Admin password sign-in also requires the 6-digit code.
+    // SC-A03: staff accounts (Admin, Doctor, Receptionist; AppRoles.Staff) must have
+    // authenticator (TOTP) sign-in enabled. A signed-in staff user without it is sent to the
+    // set-up page for every request, except the pages needed to set it up or to sign out.
+    // Once enabled, every staff password sign-in also requires the 6-digit code.
+    // Patients are not forced to use it.
     public class RequireAdminTwoFactorFilter : IAsyncActionFilter
     {
-        // Controllers an Admin may still use before 2FA is set up.
+        // Controllers a staff user may still use before 2FA is set up.
         private static readonly HashSet<string> AllowedControllers =
             new(StringComparer.OrdinalIgnoreCase) { "Account", "TwoFactor" };
 
@@ -36,7 +37,7 @@ namespace HospitalManagementSystemweb.Security
                 && (context.ActionDescriptor as ControllerActionDescriptor)?.ActionName == "Error";
 
             if (principal.Identity?.IsAuthenticated == true
-                && principal.IsInRole(AppRoles.Admin)
+                && AppRoles.Staff.Any(principal.IsInRole)
                 && !AllowedControllers.Contains(controller)
                 && !isErrorPage)
             {
@@ -44,7 +45,7 @@ namespace HospitalManagementSystemweb.Security
                 if (user != null && !await _userManager.GetTwoFactorEnabledAsync(user))
                 {
                     var tempData = _tempDataFactory.GetTempData(context.HttpContext);
-                    tempData["info"] = "Administrators must set up two-factor sign-in before continuing.";
+                    tempData["info"] = "Staff accounts must set up two-factor sign-in before continuing.";
                     context.Result = new RedirectToActionResult(
                         "EnableAuthenticator", "TwoFactor", new { area = "User" });
                     return;

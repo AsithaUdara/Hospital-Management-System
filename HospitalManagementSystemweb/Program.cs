@@ -15,7 +15,7 @@ builder.Services.AddControllersWithViews(options =>
     // Global filters run in the order added:
     // SC-A02: an account with must_change_password (the seeded admin) changes its password first...
     options.Filters.Add<RequirePasswordChangeFilter>();
-    // SC-A03: ...then Admins must enable authenticator two-factor sign-in.
+    // SC-A03: ...then staff (Admin, Doctor, Receptionist) must enable authenticator two-factor sign-in.
     options.Filters.Add<RequireAdminTwoFactorFilter>();
 });
 builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(
@@ -63,6 +63,19 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.Cookie.SameSite = SameSiteMode.Strict;
     options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
     options.SlidingExpiration = true;
+
+    // SC-A04: absolute lifetime of 8 hours from sign-in, checked before Identity's
+    // security stamp check (which AddIdentity already put in OnValidatePrincipal).
+    options.Events.OnSigningIn = AbsoluteSessionLimit.OnSigningIn;
+    var securityStampCheck = options.Events.OnValidatePrincipal;
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        if (await AbsoluteSessionLimit.RejectIfExpiredAsync(context))
+        {
+            return;
+        }
+        await securityStampCheck(context);
+    };
 });
 
 // SC-A04: check the security stamp on every request, so a cookie stops working as soon as
@@ -73,6 +86,8 @@ builder.Services.ConfigureApplicationCookie(options =>
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
 {
     options.ValidationInterval = TimeSpan.Zero;
+    // SC-A04: keep the sign-in time (and amr) when the principal is rebuilt.
+    options.OnRefreshingPrincipal = AbsoluteSessionLimit.CopySignInClaims;
 });
 
 // SC-A01: default-deny. Every endpoint needs a signed-in user unless marked [AllowAnonymous].

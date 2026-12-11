@@ -11,5 +11,9 @@ namespace HospitalManagementSystemweb.Security
         // by someone else (the seeded admin). The user must change it before using the app.
         // Removed after a successful password change.
         public const string MustChangePassword = "must_change_password";
+
+        // SC-A04: sign-in time (Unix seconds) carried in the session cookie, used to enforce
+        // the absolute session lifetime (AbsoluteSessionLimit). Never stored in the database.
+        public const string AuthTime = "auth_time";
     }
 }
