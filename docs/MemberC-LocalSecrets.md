@@ -21,8 +21,9 @@ dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=.\SQLEXPRE
 
 ### SC-C03 note (viva)
 
-- **Local Express:** `TrustServerCertificate=True` is common (self-signed cert).
-- **Production / staging:** must use `Encrypt=True;TrustServerCertificate=False` with a CA-signed SQL certificate.
+- **Local Express:** `Encrypt=True` is required; `TrustServerCertificate=True` is allowed for the self-signed Express cert (startup logs a warning).
+- **Production / staging:** `Encrypt=True;TrustServerCertificate=False` with a CA-signed SQL certificate (startup fails if TrustServerCertificate=True).
+- Full write-up: `docs/SC-C03-SQL-TLS.md`. TDE residual: `docs/SC-C02-TDE-Notes.md`.
 
 ## 3. Generate a 32-byte AES key (for SC-C01 later) and store it
 

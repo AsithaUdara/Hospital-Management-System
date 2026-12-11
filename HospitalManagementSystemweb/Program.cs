@@ -29,9 +29,11 @@ builder.Services.AddSingleton<IAesEncryptionProvider>(sp =>
     return new AesEncryptionProvider(key);
 });
 
-builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(
-    builder.Configuration.GetConnectionString("DefaultConnection")
-    ));
+// SC-C03: require Encrypt=True; production forbids TrustServerCertificate=True.
+var sqlConnection = builder.Configuration.GetConnectionString("DefaultConnection");
+var sqlTlsWarning = SqlConnectionSecurity.EnsureCompliant(sqlConnection, builder.Environment);
+
+builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(sqlConnection));
 
 // SC-A01: ASP.NET Core Identity with cookie authentication.
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
@@ -130,6 +132,11 @@ builder.Services.AddHsts(options =>
 });
 
 var app = builder.Build();
+
+if (!string.IsNullOrEmpty(sqlTlsWarning))
+{
+    app.Logger.LogWarning("{SqlTlsWarning}", sqlTlsWarning);
+}
 
 // SC-A01: create roles (and the optional test admin from configuration).
 await IdentitySeeder.SeedAsync(app.Services);
