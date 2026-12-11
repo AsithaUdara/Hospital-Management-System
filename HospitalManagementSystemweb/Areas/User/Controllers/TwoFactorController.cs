@@ -95,6 +95,14 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             {
                 await _userManager.ResetAuthenticatorKeyAsync(user);
                 key = await _userManager.GetAuthenticatorKeyAsync(user);
+
+                // ResetAuthenticatorKeyAsync also rotates the security stamp. With the per-request
+                // stamp check (SC-A04) that would end this session, so the "Verify" POST would be
+                // sent to the login page and set-up would have to be done twice. Re-issue this
+                // browser's cookie with the new stamp, keeping how the user signed in (amr).
+                var amr = User.FindFirst("amr")?.Value ?? "pwd";
+                await _signInManager.SignInWithClaimsAsync(user, isPersistent: false,
+                    new[] { new Claim("amr", amr) });
             }
 
             var email = await _userManager.GetEmailAsync(user) ?? user.UserName ?? "user";
