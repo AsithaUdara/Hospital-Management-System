@@ -1,5 +1,10 @@
-﻿@{
+﻿@using HospitalManagementSystemweb.Security
+@{
     ViewData["Title"] = "Home Page";
+    // SC-A01 (R-AUTH-01 control 4, Policy B.12): buttons that lead to admin pages are shown
+    // only to administrators. Defence in depth only; server-side role checks are Member B's.
+    var isAdmin = User.IsInRole(AppRoles.Admin);
+    var isSignedIn = User.Identity?.IsAuthenticated == true;
 }
 <br />
 <br />
@@ -15,7 +20,10 @@
                     <h1 class="display-4 fw-bold">Welcome to Our Hospital</h1>
                     <p class="lead text-black">Healthcare You Deserve</p>
                     <a asp-area="User" asp-controller="Appointment" asp-action="Book" class="btn btn-primary btn-lg me-2">Book Appointment</a>
-                    <a asp-area="Admin" asp-controller="Doctors" asp-action="Index" class="btn btn-dark btn-lg">Our Doctors</a>
+                    @if (isAdmin)
+                    {
+                        <a asp-area="Admin" asp-controller="Doctors" asp-action="Index" class="btn btn-dark btn-lg">Our Doctors</a>
+                    }
                 </div>
             </div>
         </div>
@@ -65,7 +73,10 @@
             <h2 class="mb-3">About Our Hospital</h2>
             <p>We are committed to providing exceptional healthcare services with compassion and expertise. Our team of dedicated professionals works tirelessly to ensure the best outcomes for our patients.</p>
             <p>With modern facilities and advanced medical technology, we offer comprehensive care across multiple specialties.</p>
-            <a asp-area="Admin" asp-controller="Department" asp-action="Index" class="btn btn-primary">View Departments</a>
+            @if (isAdmin)
+            {
+                <a asp-area="Admin" asp-controller="Department" asp-action="Index" class="btn btn-primary">View Departments</a>
+            }
         </div>
     </div>
 
@@ -81,7 +92,11 @@
                 <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Specialized Treatments</li>
                 <li class="mb-2"><i class="bi bi-check-circle-fill text-success me-2"></i>Preventive Health Checkups</li>
             </ul>
-            <a asp-area="Admin" asp-controller="Patient" asp-action="Create" class="btn btn-primary">Register as Patient</a>
+            @* Self-registration (patient record + sign-in account), not the admin Create page. *@
+            @if (!isSignedIn)
+            {
+                <a asp-area="User" asp-controller="Account" asp-action="Register" class="btn btn-primary">Register as Patient</a>
+            }
         </div>
     </div>
 </div>
