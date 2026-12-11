@@ -29,6 +29,15 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
         public IActionResult Login(string? returnUrl = null)
         {
             ViewData["ReturnUrl"] = returnUrl;
+
+            // Explain why the user landed here after the default-deny policy redirected them.
+            // Only fixed text is shown; the raw returnUrl is never echoed into the page.
+            if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
+            {
+                var notice = $"Please log in to view {DescribeProtectedPage(returnUrl)}.";
+                ViewData["LoginNotice"] = notice;
+                TempData["info"] = notice;
+            }
             return View(new LoginVM());
         }
 
@@ -48,6 +57,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
 
             if (result.Succeeded)
             {
+                TempData["success"] = "Welcome back!";
                 return RedirectToLocal(returnUrl);
             }
 
@@ -95,6 +105,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             _logger.LogInformation("New patient account registered: {UserId}", user.Id);
 
             await _signInManager.SignInAsync(user, isPersistent: false);
+            TempData["success"] = "Your account has been created.";
             return RedirectToAction(nameof(HomeController.Index), "Home", new { area = "User" });
         }
 
@@ -110,6 +121,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                 await _userManager.UpdateSecurityStampAsync(user);
             }
             await _signInManager.SignOutAsync();
+            TempData["success"] = "You have been signed out.";
             return RedirectToAction(nameof(HomeController.Index), "Home", new { area = "User" });
         }
 
@@ -118,6 +130,25 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
         public IActionResult AccessDenied()
         {
             return View();
+        }
+
+        // Maps the controller segment of a protected URL (e.g. /User/Appointment/Index)
+        // to a fixed, friendly description for the login notice.
+        private static string DescribeProtectedPage(string returnUrl)
+        {
+            var path = returnUrl.Split('?', '#')[0];
+            var segments = path.Split('/', StringSplitOptions.RemoveEmptyEntries);
+            var controller = segments.Length >= 2 ? segments[1] : string.Empty;
+
+            return controller.ToLowerInvariant() switch
+            {
+                "appointment" => "your appointments",
+                "dashboard" => "the admin dashboard",
+                "patient" => "patients",
+                "doctors" => "doctors",
+                "department" => "departments",
+                _ => "this page"
+            };
         }
 
         private IActionResult RedirectToLocal(string? returnUrl)

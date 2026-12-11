@@ -6,6 +6,18 @@
 <div class="row justify-content-center mt-4">
     <div class="col-md-6 col-lg-5">
         <h2 class="mb-3">Log in</h2>
+        @if (ViewData["LoginNotice"] is string loginNotice)
+        {
+            <div class="alert alert-info d-flex align-items-start" role="status">
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="currentColor" class="flex-shrink-0 me-2 mt-1" viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="M8 1a2 2 0 0 1 2 2v4H6V3a2 2 0 0 1 2-2m3 6V3a3 3 0 0 0-6 0v4a2 2 0 0 0-2 2v5a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2" />
+                </svg>
+                <div>
+                    <strong>@loginNotice</strong><br />
+                    <span class="small">You will be taken back there after you log in.</span>
+                </div>
+            </div>
+        }
         <form asp-area="User" asp-controller="Account" asp-action="Login"
               asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
             <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
