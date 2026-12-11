@@ -1,0 +1,26 @@
+@* Logout confirmation. Rendered directly in <body> by both layouts (not inside the
+   collapsible navbar), so it also works on small screens. Sign-out stays a POST with an
+   antiforgery token; the server rotates the security stamp (SC-A04). *@
+@if (User.Identity?.IsAuthenticated == true)
+{
+    <div class="modal fade" id="logoutConfirmModal" tabindex="-1" aria-labelledby="logoutConfirmTitle" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="logoutConfirmTitle">Log out?</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    You will need to sign in again to continue.
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <form method="post" action="@Url.Action("Logout", "Account", new { area = "User" })" class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-danger">Log out</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+}

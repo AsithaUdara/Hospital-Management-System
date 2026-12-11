@@ -1,5 +1,8 @@
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Dataaccess.Data;
+using HospitalManagementSystemweb.Security;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
@@ -7,10 +10,94 @@ using System.Text.Json.Serialization;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    // Global filters run in the order added:
+    // SC-A02: an account with must_change_password (the seeded admin) changes its password first...
+    options.Filters.Add<RequirePasswordChangeFilter>();
+    // SC-A03: ...then staff (Admin, Doctor, Receptionist) must enable authenticator two-factor sign-in.
+    options.Filters.Add<RequireAdminTwoFactorFilter>();
+});
 builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(
     builder.Configuration.GetConnectionString("DefaultConnection")
     ));
+
+// SC-A01: ASP.NET Core Identity with cookie authentication.
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        // No email sender exists yet, so accounts are not email-confirmed (residual risk).
+        options.SignIn.RequireConfirmedAccount = false;
+
+        // SC-A02: password policy.
+        options.Password.RequiredLength = 12;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireNonAlphanumeric = true;
+        options.Password.RequiredUniqueChars = 4;
+
+        // SC-A02: lock the account for 15 minutes after 5 failed sign-ins.
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        options.Lockout.AllowedForNewUsers = true;
+    })
+    .AddEntityFrameworkStores<MyCmsDbContext>()
+    .AddDefaultTokenProviders()
+    .AddPasswordValidator<CommonPasswordValidator>()
+    // SC-A01: adds the patient_id claim (Document 01 section 8.4).
+    .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>();
+
+// SC-A01: point Identity's redirects at the AccountController in the User area
+// (the defaults, /Account/..., do not match the {area}/{controller}/{action} route).
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/User/Account/Login";
+    options.LogoutPath = "/User/Account/Logout";
+    options.AccessDeniedPath = "/User/Account/AccessDenied";
+
+    // SC-A04: harden the session cookie. Secure-only, so the app must be used over HTTPS.
+    options.Cookie.Name = ".SIMS.Auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+    options.SlidingExpiration = true;
+
+    // SC-A04: absolute lifetime of 8 hours from sign-in, checked before Identity's
+    // security stamp check (which AddIdentity already put in OnValidatePrincipal).
+    options.Events.OnSigningIn = AbsoluteSessionLimit.OnSigningIn;
+    var securityStampCheck = options.Events.OnValidatePrincipal;
+    options.Events.OnValidatePrincipal = async context =>
+    {
+        if (await AbsoluteSessionLimit.RejectIfExpiredAsync(context))
+        {
+            return;
+        }
+        await securityStampCheck(context);
+    };
+});
+
+// SC-A04: check the security stamp on every request, so a cookie stops working as soon as
+// the stamp changes (sign-out, password change, lockout, role change). Trade-off: one extra
+// database read per request.
+// Deliberate deviation from POL-AUTH-09 (which allows up to 5 minutes): stricter, so a
+// revoked session never stays usable for the length of the interval.
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.Zero;
+    // SC-A04: keep the sign-in time (and amr) when the principal is rebuilt.
+    options.OnRefreshingPrincipal = AbsoluteSessionLimit.CopySignInClaims;
+});
+
+// SC-A01: default-deny. Every endpoint needs a signed-in user unless marked [AllowAnonymous].
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
+
 builder.Services.AddScoped<IUnitofwork, UnitofworkClass>();
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -21,6 +108,9 @@ builder.Services.AddControllers()
     });
 
 var app = builder.Build();
+
+// SC-A01: create roles (and the optional test admin from configuration).
+await IdentitySeeder.SeedAsync(app.Services);
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -35,6 +125,7 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 

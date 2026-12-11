@@ -1,4 +1,5 @@
 using HospitalManagementSystemweb.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using System.Diagnostics;
 
@@ -13,16 +14,20 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             _logger = logger;
         }
 
+        // SC-A01: public pages, exempt from the default-deny fallback policy.
+        [AllowAnonymous]
         public IActionResult Index()
         {
             return View();
         }
 
+        [AllowAnonymous]
         public IActionResult Privacy()
         {
             return View();
         }
 
+        [AllowAnonymous]
         [ResponseCache(Duration = 0, Location = ResponseCacheLocation.None, NoStore = true)]
         public IActionResult Error()
         {

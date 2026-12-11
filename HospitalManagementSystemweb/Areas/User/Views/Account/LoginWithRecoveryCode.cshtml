@@ -1,0 +1,25 @@
+@model Models.Models.ViewModel.LoginWithRecoveryCodeVM
+@{
+    ViewData["Title"] = "Recovery code sign-in";
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-6 col-lg-5">
+        <h2 class="mb-3">Sign in with a recovery code</h2>
+        <p>Enter one of the recovery codes you saved when you set up two-factor sign-in. Each code works once.</p>
+        <form asp-area="User" asp-controller="Account" asp-action="LoginWithRecoveryCode"
+              asp-route-returnUrl="@ViewData["ReturnUrl"]" method="post">
+            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+            <div class="mb-3">
+                <label asp-for="RecoveryCode" class="form-label"></label>
+                <input asp-for="RecoveryCode" class="form-control" autocomplete="off" autofocus />
+                <span asp-validation-for="RecoveryCode" class="text-danger"></span>
+            </div>
+            <button type="submit" class="btn btn-primary w-100">Sign in</button>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

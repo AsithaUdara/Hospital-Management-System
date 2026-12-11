@@ -8,8 +8,6 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link href="~/css/bootstats.css" rel="stylesheet" />
     <link rel="stylesheet" href=" //cdn.datatables.net/2.3.4/css/dataTables.dataTables.min.css" />
-   
-    <link rel="stylesheet" href="//cdnjs.cloudflare.com/ajax/libs/toastr.js/latest/toastr.min.css" />
     <link rel="stylesheet" href="~/HospitalManagementSystemweb.styles.css" asp-append-version="true" />
 </head>
 <body>
@@ -45,7 +43,7 @@
                             <a class="nav-link" asp-area="Admin" asp-controller="Home" asp-action="Privacy">Privacy</a>
                         </li>
                     </ul>
-                    
+                    <partial name="~/Areas/User/Views/Shared/_LoginPartial.cshtml" />
                 </div>
             </div>
            
@@ -53,7 +51,7 @@
     </header>
     <div class="container">
         <main role="main" class="pb-3">
-            <partial name="_Notifications" />
+            <partial name="~/Areas/User/Views/Shared/_Notifications.cshtml" />
             @RenderBody()
         </main>
     </div>
@@ -63,8 +61,10 @@
             &copy; 2025 - HospitalManagementSystemweb - <a asp-area="" asp-controller="Home" asp-action="Privacy">Privacy</a>
         </div>
     </footer> *@
+    <partial name="~/Areas/User/Views/Shared/_LogoutModal.cshtml" />
     <script src="~/lib/jquery/dist/jquery.min.js"></script>
     <script src="~/lib/bootstrap/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="~/js/notifications.js" asp-append-version="true"></script>
     <script src="//cdn.datatables.net/2.3.4/js/dataTables.min.js"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
 
