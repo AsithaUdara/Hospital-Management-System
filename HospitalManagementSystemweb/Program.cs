@@ -21,9 +21,23 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
         options.User.RequireUniqueEmail = true;
         // No email sender exists yet, so accounts are not email-confirmed (residual risk).
         options.SignIn.RequireConfirmedAccount = false;
+
+        // SC-A02: password policy.
+        options.Password.RequiredLength = 12;
+        options.Password.RequireDigit = true;
+        options.Password.RequireLowercase = true;
+        options.Password.RequireUppercase = true;
+        options.Password.RequireNonAlphanumeric = true;
+        options.Password.RequiredUniqueChars = 4;
+
+        // SC-A02: lock the account for 15 minutes after 5 failed sign-ins.
+        options.Lockout.MaxFailedAccessAttempts = 5;
+        options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
+        options.Lockout.AllowedForNewUsers = true;
     })
     .AddEntityFrameworkStores<MyCmsDbContext>()
-    .AddDefaultTokenProviders();
+    .AddDefaultTokenProviders()
+    .AddPasswordValidator<CommonPasswordValidator>();
 
 // SC-A01: point Identity's redirects at the AccountController in the User area
 // (the defaults, /Account/..., do not match the {area}/{controller}/{action} route).

@@ -51,8 +51,13 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                 return RedirectToLocal(returnUrl);
             }
 
-            // One generic message for every failure, so the response does not reveal
-            // whether the account exists or is locked.
+            // SC-A02: wrong password, unknown email, locked out, not allowed or 2FA required
+            // all get the same message, so the response does not reveal whether the account
+            // exists or is locked. The lockout is only recorded in the server log.
+            if (result.IsLockedOut)
+            {
+                _logger.LogWarning("Sign-in refused: account is locked out.");
+            }
             ModelState.AddModelError(string.Empty, "Invalid login attempt.");
             return View(model);
         }
