@@ -102,6 +102,13 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Logout()
         {
+            // SC-A04: rotate the security stamp first, so a copied or stolen copy of the
+            // old cookie is rejected on its next request, not just deleted from this browser.
+            var user = await _userManager.GetUserAsync(User);
+            if (user != null)
+            {
+                await _userManager.UpdateSecurityStampAsync(user);
+            }
             await _signInManager.SignOutAsync();
             return RedirectToAction(nameof(HomeController.Index), "Home", new { area = "User" });
         }

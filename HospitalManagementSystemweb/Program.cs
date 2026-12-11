@@ -46,6 +46,21 @@ builder.Services.ConfigureApplicationCookie(options =>
     options.LoginPath = "/User/Account/Login";
     options.LogoutPath = "/User/Account/Logout";
     options.AccessDeniedPath = "/User/Account/AccessDenied";
+
+    // SC-A04: harden the session cookie. Secure-only, so the app must be used over HTTPS.
+    options.Cookie.Name = ".SIMS.Auth";
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Strict;
+    options.ExpireTimeSpan = TimeSpan.FromMinutes(30);
+    options.SlidingExpiration = true;
+});
+
+// SC-A04: check the security stamp on every request, so a cookie stops working as soon as
+// the stamp changes (e.g. on sign-out). Trade-off: one extra database read per request.
+builder.Services.Configure<SecurityStampValidatorOptions>(options =>
+{
+    options.ValidationInterval = TimeSpan.Zero;
 });
 
 // SC-A01: default-deny. Every endpoint needs a signed-in user unless marked [AllowAnonymous].
