@@ -41,7 +41,9 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     })
     .AddEntityFrameworkStores<MyCmsDbContext>()
     .AddDefaultTokenProviders()
-    .AddPasswordValidator<CommonPasswordValidator>();
+    .AddPasswordValidator<CommonPasswordValidator>()
+    // SC-A01: adds the patient_id claim (Document 01 section 8.4).
+    .AddClaimsPrincipalFactory<AppUserClaimsPrincipalFactory>();
 
 // SC-A01: point Identity's redirects at the AccountController in the User area
 // (the defaults, /Account/..., do not match the {area}/{controller}/{action} route).

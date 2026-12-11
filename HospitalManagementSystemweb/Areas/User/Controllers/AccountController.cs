@@ -1,8 +1,11 @@
+using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Dataaccess.Data;
+using HospitalManagementSystemweb.Models;
 using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
 using Models.Models.ViewModel;
 
 namespace HospitalManagementSystemweb.Areas.User.Controllers
@@ -12,15 +15,21 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
     {
         private readonly SignInManager<ApplicationUser> _signInManager;
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly IUnitofwork _unitofwork;
+        private readonly MyCmsDbContext _db;
         private readonly ILogger<AccountController> _logger;
 
         public AccountController(
             SignInManager<ApplicationUser> signInManager,
             UserManager<ApplicationUser> userManager,
+            IUnitofwork unitofwork,
+            MyCmsDbContext db,
             ILogger<AccountController> logger)
         {
             _signInManager = signInManager;
             _userManager = userManager;
+            _unitofwork = unitofwork;
+            _db = db; // only used to clean up a failed registration (see Register)
             _logger = logger;
         }
 
@@ -195,6 +204,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                 return View(model);
             }
 
+            // 1. Create the sign-in account (password policy and CommonPasswordValidator apply).
             var user = new ApplicationUser { UserName = model.Email, Email = model.Email };
             var result = await _userManager.CreateAsync(user, model.Password);
             if (!result.Succeeded)
@@ -206,10 +216,58 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                 return View(model);
             }
 
-            // Self-registered accounts are always patients. The form cannot choose a role.
-            await _userManager.AddToRoleAsync(user, AppRoles.Patient);
-            _logger.LogInformation("New patient account registered: {UserId}", user.Id);
+            // 2. Create the patient record and link it to the account (Document 01 section 8.4).
+            //    If this fails, remove the new account so nothing half-created is left behind.
+            var patient = new Patient
+            {
+                Name = model.Name.Trim(),
+                Age = model.Age!.Value,
+                Gender = model.Gender.Trim(),
+                Phone = model.Phone.Trim(),
+                Address = model.Address.Trim(),
+                BloodGroup = model.BloodGroup.Trim(),
+                EmergencyContact = model.EmergencyContact.Trim()
+            };
+            try
+            {
+                _unitofwork.PatientR.Add(patient);
+                _unitofwork.Save();
 
+                user.PatientId = patient.Id;
+                var linkResult = await _userManager.UpdateAsync(user);
+                if (!linkResult.Succeeded)
+                {
+                    throw new InvalidOperationException("Could not link the patient record to the account.");
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Registration failed while creating the patient record for {UserId}; rolling back.", user.Id);
+
+                // Identity and the unit of work share one DbContext: clear the link and stop
+                // tracking the failed patient so deleting the user does not try to save it again.
+                user.PatientId = null;
+                var entry = _db.Entry(patient);
+                if (entry.State == EntityState.Added)
+                {
+                    entry.State = EntityState.Detached;
+                }
+                else if (entry.State != EntityState.Detached)
+                {
+                    _unitofwork.PatientR.remove(patient);
+                    _unitofwork.Save();
+                }
+                await _userManager.DeleteAsync(user);
+
+                ModelState.AddModelError(string.Empty, "We could not create your account right now. Please try again.");
+                return View(model);
+            }
+
+            // 3. Self-registered accounts are always patients. The form cannot choose a role.
+            await _userManager.AddToRoleAsync(user, AppRoles.Patient);
+            _logger.LogInformation("New patient account registered: {UserId} linked to patient {PatientId}", user.Id, patient.Id);
+
+            // 4. Sign in last, so the cookie already carries the role and the patient_id claim.
             await _signInManager.SignInAsync(user, isPersistent: false);
             TempData["success"] = "Your account has been created.";
             return RedirectToAction(nameof(HomeController.Index), "Home", new { area = "User" });
