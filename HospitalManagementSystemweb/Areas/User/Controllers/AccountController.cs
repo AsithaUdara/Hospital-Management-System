@@ -339,8 +339,13 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             }
 
             // The security stamp changed, so every other session for this account ends on its next
-            // request (per-request stamp check). Re-issue this browser's cookie so it stays signed in.
-            await _signInManager.RefreshSignInAsync(user);
+            // request (per-request stamp check). Re-issue this browser's cookie with the new stamp
+            // so it stays signed in. RefreshSignInAsync cannot be used here: it re-validates the
+            // current cookie first, sees the old stamp and signs the user out instead.
+            // Keep how the user signed in (amr = pwd or mfa) from the current, still-valid principal.
+            var amr = User.FindFirst("amr")?.Value ?? "pwd";
+            await _signInManager.SignInWithClaimsAsync(user, isPersistent: false,
+                new[] { new System.Security.Claims.Claim("amr", amr) });
             _logger.LogInformation("User {UserId} changed their password.", user.Id);
 
             TempData["success"] = "Your password has been changed.";
