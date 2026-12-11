@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace HospitalManagementSystemweb.Security
 {
-    // SC-A01: creates the Admin and Patient roles and, if configured, one test admin.
+    // SC-A01: creates the Admin, Doctor, Receptionist and Patient roles and, if configured, one test admin.
     // The admin credentials come only from configuration (environment variables
     // SeedAdmin__Email / SeedAdmin__Password now, user-secrets later). Never from source code.
     public static class IdentitySeeder
@@ -17,7 +17,9 @@ namespace HospitalManagementSystemweb.Security
             var config = provider.GetRequiredService<IConfiguration>();
             var logger = provider.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(IdentitySeeder));
 
-            foreach (var role in new[] { AppRoles.Admin, AppRoles.Patient })
+            // Create all four Policy B.2 roles if missing. No Doctor or Receptionist
+            // accounts are created here (staff-account creation is out of scope).
+            foreach (var role in AppRoles.All)
             {
                 if (!await roleManager.RoleExistsAsync(role))
                 {
