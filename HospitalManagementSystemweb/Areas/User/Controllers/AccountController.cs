@@ -289,6 +289,53 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             return RedirectToAction(nameof(HomeController.Index), "Home", new { area = "User" });
         }
 
+        // SC-A02 (POL-AUTH-04): change password. Signed-in users only (default-deny fallback policy).
+        [HttpGet]
+        public IActionResult ChangePassword()
+        {
+            return View(new ChangePasswordVM());
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> ChangePassword(ChangePasswordVM model)
+        {
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+            {
+                return Challenge();
+            }
+
+            // ChangePasswordAsync checks the current password and runs the full password policy,
+            // including CommonPasswordValidator, on the new one. It also changes the security stamp.
+            var result = await _userManager.ChangePasswordAsync(user, model.CurrentPassword, model.NewPassword);
+            if (!result.Succeeded)
+            {
+                foreach (var error in result.Errors)
+                {
+                    // One generic message for a wrong current password; policy errors are shown as they are.
+                    var message = error.Code == nameof(IdentityErrorDescriber.PasswordMismatch)
+                        ? "The current password is not correct."
+                        : error.Description;
+                    ModelState.AddModelError(string.Empty, message);
+                }
+                return View(model);
+            }
+
+            // The security stamp changed, so every other session for this account ends on its next
+            // request (per-request stamp check). Re-issue this browser's cookie so it stays signed in.
+            await _signInManager.RefreshSignInAsync(user);
+            _logger.LogInformation("User {UserId} changed their password.", user.Id);
+
+            TempData["success"] = "Your password has been changed.";
+            return RedirectToAction(nameof(HomeController.Index), "Home", new { area = "User" });
+        }
+
         [HttpGet]
         [AllowAnonymous]
         public IActionResult AccessDenied()
