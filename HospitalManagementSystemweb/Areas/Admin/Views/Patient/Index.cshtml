@@ -1,35 +1,31 @@
 ﻿@model List<Patient>
-<br />
-<br />
-<div class="row">
-    <div class="col-6">
-        <h2> Patients </h2>
+
+<div class="admin-page-header d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+    <div>
+        <h2 class="mb-0">Patients</h2>
+        <p class="text-muted mb-0 small">Manage patient records (sensitive fields are encrypted at rest).</p>
     </div>
-    <div class="col-6">
-        <a class="btn btn-primary text-end mb-3 " style="margin-left:320px ; margin-top:5px" asp-area="Admin" asp-controller="Patient" asp-action="Create">
-            Add a Patient
-        </a>
-    </div>
+    <a class="btn btn-primary" asp-area="Admin" asp-controller="Patient" asp-action="Create">
+        Add a Patient
+    </a>
 </div>
-<br />
 
-<table id="patienttable" class=" table table-hover">
-    <thead>
-        <tr class="table-primary">
-            <th>Name</th>
-            <th>Age</th>
-            <th>Blood Group</th>
-            <th>Gender</th>
-            <th>Contact No</th>
-            <th> Emergency Number</th>
-            <th>Adress</th>
-            
-
-        </tr>
-    </thead>
- 
-</table>
-
+<div class="table-responsive admin-table-wrap">
+    <table id="patienttable" class="table table-hover table-striped align-middle w-100">
+        <thead>
+            <tr class="table-primary">
+                <th>Name</th>
+                <th>Age</th>
+                <th>Blood Group</th>
+                <th>Gender</th>
+                <th>Contact No</th>
+                <th>Emergency Contact</th>
+                <th>Address</th>
+                <th class="text-end">Actions</th>
+            </tr>
+        </thead>
+    </table>
+</div>
 
 @section Scripts {
     <script src="~/js/Patient.js"></script>
