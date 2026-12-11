@@ -26,8 +26,14 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
 
         [HttpGet]
         [AllowAnonymous]
-        public IActionResult Login(string? returnUrl = null)
+        public async Task<IActionResult> Login(string? returnUrl = null)
         {
+            // Already signed in: skip the form and go to the requested page or the role's landing page.
+            if (User.Identity?.IsAuthenticated == true)
+            {
+                return await RedirectAfterSignInAsync(await _userManager.GetUserAsync(User), returnUrl);
+            }
+
             ViewData["ReturnUrl"] = returnUrl;
 
             // Explain why the user landed here after the default-deny policy redirected them.
@@ -58,10 +64,17 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             if (result.Succeeded)
             {
                 TempData["success"] = "Welcome back!";
-                return RedirectToLocal(returnUrl);
+                return await RedirectAfterSignInAsync(await _userManager.FindByEmailAsync(model.Email), returnUrl);
             }
 
-            // SC-A02: wrong password, unknown email, locked out, not allowed or 2FA required
+            // SC-A03: password was correct and the account has an authenticator app;
+            // ask for the 6-digit code before signing in.
+            if (result.RequiresTwoFactor)
+            {
+                return RedirectToAction(nameof(LoginWith2fa), new { returnUrl });
+            }
+
+            // SC-A02: wrong password, unknown email, locked out or not allowed
             // all get the same message, so the response does not reveal whether the account
             // exists or is locked. The lockout is only recorded in the server log.
             if (result.IsLockedOut)
@@ -69,6 +82,99 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                 _logger.LogWarning("Sign-in refused: account is locked out.");
             }
             ModelState.AddModelError(string.Empty, "Invalid login attempt.");
+            return View(model);
+        }
+
+        // SC-A03: second sign-in step. Only reachable after a correct password
+        // (Identity keeps a short-lived two-factor cookie for that user).
+        [HttpGet]
+        [AllowAnonymous]
+        public async Task<IActionResult> LoginWith2fa(string? returnUrl = null)
+        {
+            if (await _signInManager.GetTwoFactorAuthenticationUserAsync() == null)
+            {
+                return RedirectToAction(nameof(Login));
+            }
+            ViewData["ReturnUrl"] = returnUrl;
+            return View(new LoginWith2faVM());
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> LoginWith2fa(LoginWith2faVM model, string? returnUrl = null)
+        {
+            ViewData["ReturnUrl"] = returnUrl;
+            if (await _signInManager.GetTwoFactorAuthenticationUserAsync() == null)
+            {
+                return RedirectToAction(nameof(Login));
+            }
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var twoFactorUser = await _signInManager.GetTwoFactorAuthenticationUserAsync();
+            var code = model.TwoFactorCode.Replace(" ", string.Empty).Replace("-", string.Empty);
+            // Failed codes count towards the same lockout as failed passwords (SC-A02).
+            var result = await _signInManager.TwoFactorAuthenticatorSignInAsync(
+                code, isPersistent: false, rememberClient: false);
+
+            if (result.Succeeded)
+            {
+                TempData["success"] = "Welcome back!";
+                return await RedirectAfterSignInAsync(twoFactorUser, returnUrl);
+            }
+            if (result.IsLockedOut)
+            {
+                _logger.LogWarning("Two-factor sign-in refused: account is locked out.");
+            }
+            ModelState.AddModelError(string.Empty, "Invalid authenticator code.");
+            return View(model);
+        }
+
+        // SC-A03: fallback when the phone is lost; each recovery code works once.
+        [HttpGet]
+        [AllowAnonymous]
+        public async Task<IActionResult> LoginWithRecoveryCode(string? returnUrl = null)
+        {
+            if (await _signInManager.GetTwoFactorAuthenticationUserAsync() == null)
+            {
+                return RedirectToAction(nameof(Login));
+            }
+            ViewData["ReturnUrl"] = returnUrl;
+            return View(new LoginWithRecoveryCodeVM());
+        }
+
+        [HttpPost]
+        [AllowAnonymous]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> LoginWithRecoveryCode(LoginWithRecoveryCodeVM model, string? returnUrl = null)
+        {
+            ViewData["ReturnUrl"] = returnUrl;
+            if (await _signInManager.GetTwoFactorAuthenticationUserAsync() == null)
+            {
+                return RedirectToAction(nameof(Login));
+            }
+            if (!ModelState.IsValid)
+            {
+                return View(model);
+            }
+
+            var twoFactorUser = await _signInManager.GetTwoFactorAuthenticationUserAsync();
+            var code = model.RecoveryCode.Replace(" ", string.Empty);
+            var result = await _signInManager.TwoFactorRecoveryCodeSignInAsync(code);
+
+            if (result.Succeeded)
+            {
+                TempData["info"] = "You signed in with a recovery code. That code cannot be used again.";
+                return await RedirectAfterSignInAsync(twoFactorUser, returnUrl);
+            }
+            if (result.IsLockedOut)
+            {
+                _logger.LogWarning("Recovery-code sign-in refused: account is locked out.");
+            }
+            ModelState.AddModelError(string.Empty, "Invalid recovery code.");
             return View(model);
         }
 
@@ -151,12 +257,17 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             };
         }
 
-        private IActionResult RedirectToLocal(string? returnUrl)
+        // After sign-in: go back to the page the user asked for (local URLs only, to prevent
+        // open redirects); otherwise to the landing page for their role.
+        private async Task<IActionResult> RedirectAfterSignInAsync(ApplicationUser? user, string? returnUrl)
         {
-            // Only follow local URLs, to prevent open redirects.
             if (!string.IsNullOrEmpty(returnUrl) && Url.IsLocalUrl(returnUrl))
             {
                 return LocalRedirect(returnUrl);
+            }
+            if (user != null && await _userManager.IsInRoleAsync(user, AppRoles.Admin))
+            {
+                return RedirectToAction("Index", "Dashboard", new { area = "Admin" });
             }
             return RedirectToAction(nameof(HomeController.Index), "Home", new { area = "User" });
         }

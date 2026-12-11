@@ -10,7 +10,11 @@ using System.Text.Json.Serialization;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddControllersWithViews();
+builder.Services.AddControllersWithViews(options =>
+{
+    // SC-A03: Admins must enable authenticator two-factor sign-in.
+    options.Filters.Add<RequireAdminTwoFactorFilter>();
+});
 builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(
     builder.Configuration.GetConnectionString("DefaultConnection")
     ));

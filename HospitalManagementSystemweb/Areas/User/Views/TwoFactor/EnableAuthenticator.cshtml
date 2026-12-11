@@ -1,0 +1,56 @@
+@model Models.Models.ViewModel.EnableAuthenticatorVM
+@{
+    ViewData["Title"] = "Two-factor sign-in";
+    var alreadyEnabled = ViewData["AlreadyEnabled"] as bool? == true;
+}
+
+<div class="row justify-content-center mt-4">
+    <div class="col-md-8 col-lg-6">
+        <h2 class="mb-3">Two-factor sign-in</h2>
+
+        @if (alreadyEnabled)
+        {
+            <div class="alert alert-success" role="status">
+                Two-factor sign-in is already enabled for your account. You will be asked for a code from your
+                authenticator app every time you log in.
+            </div>
+            <a class="btn btn-secondary" asp-area="User" asp-controller="Home" asp-action="Index">Back to home</a>
+        }
+        else
+        {
+            <p>Protect your account with a 6-digit code from an authenticator app
+               (for example Microsoft Authenticator or Google Authenticator).</p>
+
+            <ol class="ps-3">
+                <li class="mb-3">
+                    <strong>Scan this QR code</strong> with your authenticator app.
+                    <div class="my-3 p-2 bg-white border rounded d-inline-block" aria-label="QR code for your authenticator app">
+                        @* SVG generated on the server by QRCoder from the otpauth URI; contains no user input markup. *@
+                        @Html.Raw(Model.QrCodeSvg)
+                    </div>
+                    <div class="small text-muted">
+                        Can't scan it? Enter this key in the app instead:
+                        <kbd class="user-select-all">@Model.SharedKey</kbd>
+                    </div>
+                </li>
+                <li>
+                    <strong>Enter the 6-digit code</strong> the app shows, to confirm it works.
+                    <form asp-area="User" asp-controller="TwoFactor" asp-action="EnableAuthenticator" method="post" class="mt-2">
+                        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+                        <div class="mb-3">
+                            <label asp-for="Code" class="form-label"></label>
+                            <input asp-for="Code" class="form-control" autocomplete="one-time-code"
+                                   inputmode="numeric" maxlength="7" />
+                            <span asp-validation-for="Code" class="text-danger"></span>
+                        </div>
+                        <button type="submit" class="btn btn-primary">Verify and enable</button>
+                    </form>
+                </li>
+            </ol>
+        }
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}
