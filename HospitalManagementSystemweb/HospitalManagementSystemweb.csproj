@@ -4,6 +4,8 @@
     <TargetFramework>net8.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <!-- SC-C04 / POL-CRYP-07: secrets live outside git via: dotnet user-secrets set ... -->
+    <UserSecretsId>sims-hms-phase3-member-c-225128K</UserSecretsId>
   </PropertyGroup>
 
   <ItemGroup>

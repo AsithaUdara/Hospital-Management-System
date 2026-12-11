@@ -14,7 +14,8 @@ namespace HospitalManagementSystemweb.Dataaccess.Data
         {
             var optionsBuilder = new DbContextOptionsBuilder<MyCmsDbContext>();
 
-            // Same SQL Express DB used by the web app (local Phase 3 setup).
+            // Design-time ONLY (dotnet ef). Runtime uses user-secrets / env (SC-C04).
+            // Windows Auth — no password in this string; still do not treat as a production secret.
             optionsBuilder.UseSqlServer(
                 "Server=.\\SQLEXPRESS;Database=HospitalMS;Trusted_Connection=True;TrustServerCertificate=True;Encrypt=True");
 
