@@ -11,6 +11,7 @@ using Models.Models.ViewModel;
 namespace HospitalManagementSystemweb.Areas.User.Controllers
 {
     // SC-A01: sign-in, registration and sign-out.
+    [AntiforgeryRecovery]
     public class AccountController : Controller
     {
         private readonly SignInManager<ApplicationUser> _signInManager;
