@@ -62,6 +62,10 @@ namespace HospitalManagementSystemweb.Security
             if (!await userManager.IsInRoleAsync(admin, AppRoles.Admin))
             {
                 await userManager.AddToRoleAsync(admin, AppRoles.Admin);
+                // SC-A04 (POL-AUTH-09): a role change ends the account's existing sessions, so the
+                // new role only takes effect through a fresh sign-in.
+                await userManager.UpdateSecurityStampAsync(admin);
+                logger.LogInformation("Admin role added to an existing account; its sessions were ended.");
             }
         }
     }

@@ -90,6 +90,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             if (result.IsLockedOut)
             {
                 _logger.LogWarning("Sign-in refused: account is locked out.");
+                await EndOtherSessionsAsync(await _userManager.FindByEmailAsync(model.Email));
             }
             ModelState.AddModelError(string.Empty, "Invalid login attempt.");
             return View(model);
@@ -138,6 +139,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             if (result.IsLockedOut)
             {
                 _logger.LogWarning("Two-factor sign-in refused: account is locked out.");
+                await EndOtherSessionsAsync(twoFactorUser);
             }
             ModelState.AddModelError(string.Empty, "Invalid authenticator code.");
             return View(model);
@@ -183,6 +185,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             if (result.IsLockedOut)
             {
                 _logger.LogWarning("Recovery-code sign-in refused: account is locked out.");
+                await EndOtherSessionsAsync(twoFactorUser);
             }
             ModelState.AddModelError(string.Empty, "Invalid recovery code.");
             return View(model);
@@ -351,6 +354,20 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
 
             TempData["success"] = "Your password has been changed.";
             return RedirectToAction(nameof(HomeController.Index), "Home", new { area = "User" });
+        }
+
+        // SC-A04 (POL-AUTH-09): when an account is locked out, end every session already open
+        // for it. Rotating the security stamp makes those cookies fail the per-request stamp check.
+        // The caller still shows the same generic message, so nothing reveals that the account
+        // exists or is locked.
+        private async Task EndOtherSessionsAsync(ApplicationUser? user)
+        {
+            if (user == null)
+            {
+                return;
+            }
+            await _userManager.UpdateSecurityStampAsync(user);
+            _logger.LogWarning("Lockout: existing sessions ended for user {UserId}.", user.Id);
         }
 
         // Shows a banner on Change password while the account must replace its seeded password.

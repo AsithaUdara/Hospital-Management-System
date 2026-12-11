@@ -66,7 +66,10 @@ builder.Services.ConfigureApplicationCookie(options =>
 });
 
 // SC-A04: check the security stamp on every request, so a cookie stops working as soon as
-// the stamp changes (e.g. on sign-out). Trade-off: one extra database read per request.
+// the stamp changes (sign-out, password change, lockout, role change). Trade-off: one extra
+// database read per request.
+// Deliberate deviation from POL-AUTH-09 (which allows up to 5 minutes): stricter, so a
+// revoked session never stays usable for the length of the interval.
 builder.Services.Configure<SecurityStampValidatorOptions>(options =>
 {
     options.ValidationInterval = TimeSpan.Zero;
