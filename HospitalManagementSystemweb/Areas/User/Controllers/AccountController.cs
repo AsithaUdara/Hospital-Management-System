@@ -291,8 +291,9 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
 
         // SC-A02 (POL-AUTH-04): change password. Signed-in users only (default-deny fallback policy).
         [HttpGet]
-        public IActionResult ChangePassword()
+        public async Task<IActionResult> ChangePassword()
         {
+            await SetMustChangeNoticeAsync();
             return View(new ChangePasswordVM());
         }
 
@@ -302,6 +303,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
         {
             if (!ModelState.IsValid)
             {
+                await SetMustChangeNoticeAsync();
                 return View(model);
             }
 
@@ -324,7 +326,16 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                         : error.Description;
                     ModelState.AddModelError(string.Empty, message);
                 }
+                await SetMustChangeNoticeAsync();
                 return View(model);
+            }
+
+            // SC-A02 (POL-AUTH-10): the forced first change is done; lift the requirement.
+            var mustChangeClaims = (await _userManager.GetClaimsAsync(user))
+                .Where(c => c.Type == AppClaims.MustChangePassword).ToList();
+            if (mustChangeClaims.Count > 0)
+            {
+                await _userManager.RemoveClaimsAsync(user, mustChangeClaims);
             }
 
             // The security stamp changed, so every other session for this account ends on its next
@@ -334,6 +345,17 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
 
             TempData["success"] = "Your password has been changed.";
             return RedirectToAction(nameof(HomeController.Index), "Home", new { area = "User" });
+        }
+
+        // Shows a banner on Change password while the account must replace its seeded password.
+        private async Task SetMustChangeNoticeAsync()
+        {
+            var user = await _userManager.GetUserAsync(User);
+            if (user != null && (await _userManager.GetClaimsAsync(user)).Any(c => c.Type == AppClaims.MustChangePassword))
+            {
+                ViewData["MustChangeNotice"] =
+                    "Your password was set by an administrator. Choose a new password to continue.";
+            }
         }
 
         [HttpGet]

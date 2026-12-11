@@ -6,5 +6,10 @@ namespace HospitalManagementSystemweb.Security
         // The patients.Id linked to the signed-in account (ApplicationUser.PatientId).
         // Only present for accounts linked to a patient record; never for the admin.
         public const string PatientId = "patient_id";
+
+        // SC-A02 (POL-AUTH-10): stored in AspNetUserClaims for an account whose password was set
+        // by someone else (the seeded admin). The user must change it before using the app.
+        // Removed after a successful password change.
+        public const string MustChangePassword = "must_change_password";
     }
 }

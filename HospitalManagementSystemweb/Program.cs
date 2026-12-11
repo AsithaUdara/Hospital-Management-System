@@ -12,7 +12,10 @@ var builder = WebApplication.CreateBuilder(args);
 // Add services to the container.
 builder.Services.AddControllersWithViews(options =>
 {
-    // SC-A03: Admins must enable authenticator two-factor sign-in.
+    // Global filters run in the order added:
+    // SC-A02: an account with must_change_password (the seeded admin) changes its password first...
+    options.Filters.Add<RequirePasswordChangeFilter>();
+    // SC-A03: ...then Admins must enable authenticator two-factor sign-in.
     options.Filters.Add<RequireAdminTwoFactorFilter>();
 });
 builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(

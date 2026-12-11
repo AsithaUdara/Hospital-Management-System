@@ -1,5 +1,6 @@
 using HospitalManagementSystemweb.Dataaccess.Data;
 using Microsoft.AspNetCore.Identity;
+using System.Security.Claims;
 
 namespace HospitalManagementSystemweb.Security
 {
@@ -52,7 +53,10 @@ namespace HospitalManagementSystemweb.Security
                         string.Join("; ", createResult.Errors.Select(e => e.Description)));
                     return;
                 }
-                logger.LogInformation("Seed admin account created.");
+                // POL-AUTH-10: the seeded password came from configuration, so the admin must
+                // replace it at first sign-in (enforced by RequirePasswordChangeFilter).
+                await userManager.AddClaimAsync(admin, new Claim(AppClaims.MustChangePassword, "true"));
+                logger.LogInformation("Seed admin account created; password change required at first sign-in.");
             }
 
             if (!await userManager.IsInRoleAsync(admin, AppRoles.Admin))
