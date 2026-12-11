@@ -114,6 +114,8 @@ builder.Services.AddHsts(options =>
     options.Preload = false;
     options.IncludeSubDomains = true;
     options.MaxAge = TimeSpan.FromDays(365);
+    // ASP.NET Core excludes localhost by default; clear so VT-C04 works on https://localhost.
+    options.ExcludedHosts.Clear();
 });
 
 var app = builder.Build();
