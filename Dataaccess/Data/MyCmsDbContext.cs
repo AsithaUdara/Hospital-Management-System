@@ -1,4 +1,5 @@
-﻿using HospitalManagementSystemweb.Models;
+﻿using Dataaccess.Security;
+using HospitalManagementSystemweb.Models;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -9,10 +10,15 @@ namespace HospitalManagementSystemweb.Dataaccess.Data
     // SC-A01: IdentityDbContext adds the AspNet* tables (users, roles, claims, logins, tokens).
     public class MyCmsDbContext : IdentityDbContext<ApplicationUser, IdentityRole, string>
     {
-        public MyCmsDbContext(DbContextOptions<MyCmsDbContext> options) : base(options)
-        {
+        private readonly IAesEncryptionProvider _encryption;
 
+        public MyCmsDbContext(
+            DbContextOptions<MyCmsDbContext> options,
+            IAesEncryptionProvider encryption) : base(options)
+        {
+            _encryption = encryption;
         }
+
         public DbSet<Doctor> doctors { get; set; }
         public DbSet<Patient> patients { get; set; }
         public DbSet<Appointment> appointments { get; set; }
@@ -22,9 +28,7 @@ namespace HospitalManagementSystemweb.Dataaccess.Data
         {
             base.OnModelCreating(modelBuilder);
 
-            // Keep store columns as nvarchar(max) to match the existing Code First migration
-            // snapshot. [StringLength]/[MaxLength] on entities still apply for UI validation,
-            // but must not shrink DB columns (also needed later for encrypted ciphertext).
+            // Keep store columns as nvarchar(max) (ciphertext is larger than plaintext).
             modelBuilder.Entity<Patient>(entity =>
             {
                 entity.Property(p => p.Phone).HasColumnType("nvarchar(max)");
@@ -36,8 +40,17 @@ namespace HospitalManagementSystemweb.Dataaccess.Data
                 entity.Property(d => d.Phone).HasColumnType("nvarchar(max)");
             });
 
+            // SC-C01 / POL-CRYP-03: AES-256-GCM on sensitive Patient fields (TH-C01, TH-C05).
+            var encrypted = new EncryptedStringConverter(_encryption);
+            modelBuilder.Entity<Patient>(entity =>
+            {
+                entity.Property(p => p.Phone).HasConversion(encrypted);
+                entity.Property(p => p.Address).HasConversion(encrypted);
+                entity.Property(p => p.BloodGroup).HasConversion(encrypted);
+                entity.Property(p => p.EmergencyContact).HasConversion(encrypted);
+            });
+
             // SC-A01: optional link from a user account to a patient record.
-            // Deleting a patient must not delete the login; the link is cleared instead.
             modelBuilder.Entity<ApplicationUser>(entity =>
             {
                 entity.HasOne(u => u.Patient)

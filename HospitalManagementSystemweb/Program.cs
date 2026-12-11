@@ -1,4 +1,5 @@
 using Dataaccess.Repository.UnitofWork;
+using Dataaccess.Security;
 using HospitalManagementSystemweb.Dataaccess.Data;
 using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
@@ -18,6 +19,16 @@ builder.Services.AddControllersWithViews(options =>
     // SC-A03: ...then staff (Admin, Doctor, Receptionist) must enable authenticator two-factor sign-in.
     options.Filters.Add<RequireAdminTwoFactorFilter>();
 });
+
+// SC-C01: AES-256-GCM provider — key from user-secrets / env (SC-C04), never from committed appsettings.
+builder.Services.AddSingleton<IAesEncryptionProvider>(sp =>
+{
+    var key = builder.Configuration["Encryption:AesKey"]
+        ?? throw new InvalidOperationException(
+            "Encryption:AesKey is not configured. See docs/MemberC-LocalSecrets.md.");
+    return new AesEncryptionProvider(key);
+});
+
 builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(
     builder.Configuration.GetConnectionString("DefaultConnection")
     ));
