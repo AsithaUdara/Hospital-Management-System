@@ -1,5 +1,8 @@
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Dataaccess.Data;
+using HospitalManagementSystemweb.Security;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
@@ -11,6 +14,34 @@ builder.Services.AddControllersWithViews();
 builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(
     builder.Configuration.GetConnectionString("DefaultConnection")
     ));
+
+// SC-A01: ASP.NET Core Identity with cookie authentication.
+builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
+    {
+        options.User.RequireUniqueEmail = true;
+        // No email sender exists yet, so accounts are not email-confirmed (residual risk).
+        options.SignIn.RequireConfirmedAccount = false;
+    })
+    .AddEntityFrameworkStores<MyCmsDbContext>()
+    .AddDefaultTokenProviders();
+
+// SC-A01: point Identity's redirects at the AccountController in the User area
+// (the defaults, /Account/..., do not match the {area}/{controller}/{action} route).
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.LoginPath = "/User/Account/Login";
+    options.LogoutPath = "/User/Account/Logout";
+    options.AccessDeniedPath = "/User/Account/AccessDenied";
+});
+
+// SC-A01: default-deny. Every endpoint needs a signed-in user unless marked [AllowAnonymous].
+builder.Services.AddAuthorization(options =>
+{
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+});
+
 builder.Services.AddScoped<IUnitofwork, UnitofworkClass>();
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -21,6 +52,9 @@ builder.Services.AddControllers()
     });
 
 var app = builder.Build();
+
+// SC-A01: create roles (and the optional test admin from configuration).
+await IdentitySeeder.SeedAsync(app.Services);
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
@@ -35,6 +69,7 @@ app.UseStaticFiles();
 
 app.UseRouting();
 
+app.UseAuthentication();
 app.UseAuthorization();
 
 

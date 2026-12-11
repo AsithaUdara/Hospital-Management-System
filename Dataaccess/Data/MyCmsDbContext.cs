@@ -1,10 +1,13 @@
 ﻿using HospitalManagementSystemweb.Models;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using Models.Models;
 
 namespace HospitalManagementSystemweb.Dataaccess.Data
 {
-    public class MyCmsDbContext : DbContext
+    // SC-A01: IdentityDbContext adds the AspNet* tables (users, roles, claims, logins, tokens).
+    public class MyCmsDbContext : IdentityDbContext<ApplicationUser, IdentityRole, string>
     {
         public MyCmsDbContext(DbContextOptions<MyCmsDbContext> options) : base(options)
         {
@@ -31,6 +34,16 @@ namespace HospitalManagementSystemweb.Dataaccess.Data
             modelBuilder.Entity<Doctor>(entity =>
             {
                 entity.Property(d => d.Phone).HasColumnType("nvarchar(max)");
+            });
+
+            // SC-A01: optional link from a user account to a patient record.
+            // Deleting a patient must not delete the login; the link is cleared instead.
+            modelBuilder.Entity<ApplicationUser>(entity =>
+            {
+                entity.HasOne(u => u.Patient)
+                      .WithMany()
+                      .HasForeignKey(u => u.PatientId)
+                      .OnDelete(DeleteBehavior.SetNull);
             });
         }
     }
