@@ -1,80 +1,76 @@
 ﻿@model Patient
 
-<h2>Patient</h2>
-
-
-
-<form method="post">
-    <input type="hidden" asp-for="Id" />
-    <div class="row">
-        <label class="form-label mt-4 text-primary" style="font-weight:600" asp-for="Name"></label>
-        <div class="col-sm-10">
-            <input class="form-control btn-outline-dark bg-light" asp-for="Name">
-            <span class="text-danger" asp-validation-for="Name"></span>
-        </div>
+<div class="admin-form-page">
+    <div class="admin-form-header mb-3">
+        <h2 class="mb-1">Edit Patient</h2>
+        <p class="text-muted mb-0 small">Changes to encrypted fields are re-encrypted on save.</p>
     </div>
 
-    <div class="row">
-        <label class="form-label mt-4 text-primary" style="font-weight:600" asp-for="Age"></label>
-        <div class="col-sm-10">
-            <input class="form-control btn-outline-dark bg-light" asp-for="Age">
-            <span class="text-danger" asp-validation-for="Age"></span>
-        </div>
-    </div>
+    <form method="post" class="admin-form">
+        <input type="hidden" asp-for="Id" />
+        <div class="row g-3">
+            <div class="col-md-8">
+                <label class="form-label" asp-for="Name"></label>
+                <input class="form-control" asp-for="Name" autocomplete="name" />
+                <span class="text-danger" asp-validation-for="Name"></span>
+            </div>
+            <div class="col-md-4">
+                <label class="form-label" asp-for="Age"></label>
+                <input class="form-control" asp-for="Age" />
+                <span class="text-danger" asp-validation-for="Age"></span>
+            </div>
 
-    <div class="row">
-        <label class="form-label mt-4 text-primary" style="font-weight:600" asp-for="Gender"></label>
-        <div class="col-sm-10">
-            <input class="form-control btn-outline-dark bg-light" asp-for="Gender">
-            <span class="text-danger" asp-validation-for="Gender"></span>
-        </div>
-    </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Gender"></label>
+                <select class="form-select" asp-for="Gender">
+                    <option value="">Select gender</option>
+                    <option value="Male">Male</option>
+                    <option value="Female">Female</option>
+                    <option value="Other">Other</option>
+                </select>
+                <span class="text-danger" asp-validation-for="Gender"></span>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="BloodGroup">Blood Group</label>
+                <select class="form-select" asp-for="BloodGroup">
+                    <option value="">Select blood group</option>
+                    <option value="A+">A+</option>
+                    <option value="A-">A-</option>
+                    <option value="B+">B+</option>
+                    <option value="B-">B-</option>
+                    <option value="AB+">AB+</option>
+                    <option value="AB-">AB-</option>
+                    <option value="O+">O+</option>
+                    <option value="O-">O-</option>
+                </select>
+                <span class="text-danger" asp-validation-for="BloodGroup"></span>
+            </div>
 
-    <div class="row">
-        <label class="form-label mt-4 text-primary" style="font-weight:600" asp-for="BloodGroup"></label>
-        <div class="col-sm-10">
-            <input class="form-control btn-outline-dark bg-light" asp-for="BloodGroup">
-            <span class="text-danger" asp-validation-for="BloodGroup"></span>
-        </div>
-    </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="Phone"></label>
+                <input class="form-control" asp-for="Phone" inputmode="tel" autocomplete="tel" />
+                <span class="text-danger" asp-validation-for="Phone"></span>
+            </div>
+            <div class="col-md-6">
+                <label class="form-label" asp-for="EmergencyContact">Emergency Contact</label>
+                <input class="form-control" asp-for="EmergencyContact" inputmode="tel" />
+                <span class="text-danger" asp-validation-for="EmergencyContact"></span>
+            </div>
 
-    <div class="row">
-        <label class="form-label mt-4 text-primary" style="font-weight:600" asp-for="Phone"></label>
-        <div class="col-sm-10">
-            <input class="form-control btn-outline-dark bg-light" asp-for="Phone">
-            <span class="text-danger" asp-validation-for="Phone"></span>
+            <div class="col-12">
+                <label class="form-label" asp-for="Address"></label>
+                <textarea class="form-control" asp-for="Address" rows="2" autocomplete="street-address"></textarea>
+                <span class="text-danger" asp-validation-for="Address"></span>
+            </div>
         </div>
-    </div>
 
-    <div class="row">
-        <label class="form-label mt-4 text-primary" style="font-weight:600" asp-for="EmergencyContact"></label>
-        <div class="col-sm-10">
-            <input class="form-control btn-outline-dark bg-light" asp-for="EmergencyContact">
-            <span class="text-danger" asp-validation-for="EmergencyContact"></span>
+        <div class="admin-form-actions mt-4 d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary">Update Patient</button>
+            <a class="btn btn-outline-secondary" asp-area="Admin" asp-controller="Patient" asp-action="Index">Back to List</a>
         </div>
-    </div>
+    </form>
+</div>
 
-    <div class="row">
-        <label class="form-label mt-4 text-primary" style="font-weight:600" asp-for="Address"></label>
-        <div class="col-sm-10">
-            <input class="form-control btn-outline-dark bg-light"  asp-for="Address">
-            <span class="text-danger" asp-validation-for="Address"></span>
-        </div>
-    </div>
-
-    <div class="row w-25 mt-2">
-        <div class="col-6">
-            <button type="submit" class="btn btn-warning" style="width:100px"> Update </button>
-        </div>
-        <div class="col-6">
-            <a class="btn btn-primary" style="width:130px" asp-area="Admin" asp-controller="Patient" asp-action="Index">Back to List</a>
-        </div>
-    </div>
-
-</form>
-
-@section Scripts{
-    @{
-        <partial name="_ValidationScriptsPartial" />
-    }
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
 }

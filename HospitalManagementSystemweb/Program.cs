@@ -1,4 +1,5 @@
 using Dataaccess.Repository.UnitofWork;
+using Dataaccess.Security;
 using HospitalManagementSystemweb.Dataaccess.Data;
 using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
@@ -18,9 +19,21 @@ builder.Services.AddControllersWithViews(options =>
     // SC-A03: ...then staff (Admin, Doctor, Receptionist) must enable authenticator two-factor sign-in.
     options.Filters.Add<RequireAdminTwoFactorFilter>();
 });
-builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(
-    builder.Configuration.GetConnectionString("DefaultConnection")
-    ));
+
+// SC-C01: AES-256-GCM provider — key from user-secrets / env (SC-C04), never from committed appsettings.
+builder.Services.AddSingleton<IAesEncryptionProvider>(sp =>
+{
+    var key = builder.Configuration["Encryption:AesKey"]
+        ?? throw new InvalidOperationException(
+            "Encryption:AesKey is not configured. See docs/MemberC-LocalSecrets.md.");
+    return new AesEncryptionProvider(key);
+});
+
+// SC-C03: require Encrypt=True; production forbids TrustServerCertificate=True.
+var sqlConnection = builder.Configuration.GetConnectionString("DefaultConnection");
+var sqlTlsWarning = SqlConnectionSecurity.EnsureCompliant(sqlConnection, builder.Environment);
+
+builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(sqlConnection));
 
 // SC-A01: ASP.NET Core Identity with cookie authentication.
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
@@ -107,7 +120,23 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
     });
 
+// SC-C05 / POL-CRYP-04: HSTS max-age >= 1 year + IncludeSubDomains (TH-C04).
+// Supports Member A SC-A04 Secure cookies (CookieSecurePolicy.Always requires HTTPS).
+builder.Services.AddHsts(options =>
+{
+    options.Preload = false;
+    options.IncludeSubDomains = true;
+    options.MaxAge = TimeSpan.FromDays(365);
+    // ASP.NET Core excludes localhost by default; clear so VT-C04 works on https://localhost.
+    options.ExcludedHosts.Clear();
+});
+
 var app = builder.Build();
+
+if (!string.IsNullOrEmpty(sqlTlsWarning))
+{
+    app.Logger.LogWarning("{SqlTlsWarning}", sqlTlsWarning);
+}
 
 // SC-A01: create roles (and the optional test admin from configuration).
 await IdentitySeeder.SeedAsync(app.Services);
@@ -116,10 +145,15 @@ await IdentitySeeder.SeedAsync(app.Services);
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+    app.UseHsts();
+}
+else
+{
+    // Emit HSTS in Development so VT-C04 can verify the header on local HTTPS.
     app.UseHsts();
 }
 
+// SC-C05: force HTTPS (also required for SC-A04 Secure cookies).
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 

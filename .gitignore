@@ -33,9 +33,19 @@ bld/
 *.ldf
 *.ndf
 
-# Connection strings
+# Connection strings & secrets (SC-C04 / POL-CRYP-06)
 appsettings.Development.json
 appsettings.Production.json
+appsettings.*.local.json
+secrets.json
+.env
+.env.*
+!.env.example
+
+# Encryption / key material — never commit
+*.pfx
+*.key
+keys/
 
 # Package files
 *.nupkg
