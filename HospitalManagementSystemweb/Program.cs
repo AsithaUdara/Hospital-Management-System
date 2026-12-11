@@ -107,6 +107,15 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.ReferenceHandler = ReferenceHandler.IgnoreCycles;
     });
 
+// SC-C05 / POL-CRYP-04: HSTS max-age >= 1 year + IncludeSubDomains (TH-C04).
+// Supports Member A SC-A04 Secure cookies (CookieSecurePolicy.Always requires HTTPS).
+builder.Services.AddHsts(options =>
+{
+    options.Preload = false;
+    options.IncludeSubDomains = true;
+    options.MaxAge = TimeSpan.FromDays(365);
+});
+
 var app = builder.Build();
 
 // SC-A01: create roles (and the optional test admin from configuration).
@@ -116,10 +125,15 @@ await IdentitySeeder.SeedAsync(app.Services);
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
-    // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
+    app.UseHsts();
+}
+else
+{
+    // Emit HSTS in Development so VT-C04 can verify the header on local HTTPS.
     app.UseHsts();
 }
 
+// SC-C05: force HTTPS (also required for SC-A04 Secure cookies).
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
