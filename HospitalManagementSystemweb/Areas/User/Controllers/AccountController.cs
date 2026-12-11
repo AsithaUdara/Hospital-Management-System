@@ -213,9 +213,29 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             var result = await _userManager.CreateAsync(user, model.Password);
             if (!result.Succeeded)
             {
+                // SC-A02 (POL-AUTH-06, POL-AUTH-10): never show Identity's "is already taken" text,
+                // which would confirm that an account exists for this email. Password-policy errors
+                // are still shown as they are.
+                // Partial fix only: a successful registration signs the user in, so the two outcomes
+                // can still be told apart. Full protection needs email confirmation (Gap 9), where both
+                // cases end with the same "check your email" message.
+                var duplicate = false;
                 foreach (var error in result.Errors)
                 {
+                    if (error.Code == nameof(IdentityErrorDescriber.DuplicateUserName)
+                        || error.Code == nameof(IdentityErrorDescriber.DuplicateEmail))
+                    {
+                        duplicate = true;
+                        continue;
+                    }
                     ModelState.AddModelError(string.Empty, error.Description);
+                }
+                if (duplicate)
+                {
+                    // Logged without the email address.
+                    _logger.LogInformation("Registration refused: an account already exists for the submitted email.");
+                    ModelState.AddModelError(string.Empty,
+                        "We could not create an account with these details. If you already have an account, please log in.");
                 }
                 return View(model);
             }
