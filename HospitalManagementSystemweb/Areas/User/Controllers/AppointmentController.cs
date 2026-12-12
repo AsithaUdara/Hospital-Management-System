@@ -36,55 +36,53 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         //Create
         public IActionResult Book()
         {
-            var doctors = unitofwork.DoctorR.GetAll().Select(d => new SelectListItem
+            if (!User.IsInRole(AppRoles.Admin) && User.GetPatientId() == null)
             {
-                Text = d.Name,
-                Value = d.Id.ToString()
-            });
-            IEnumerable<SelectListItem> patients = unitofwork.PatientR.GetAll().Select(p => new SelectListItem
-            {
-                Text = p.Name,
-                Value = p.Id.ToString()
-            });
-            AppointmentVM appointmentVM = new AppointmentVM
-            {
-                appointment = new(),
-                doctorsSL = doctors,
-                patientsSL = patients
-            };
-            return View(appointmentVM);
+                return Forbid();
+            }
+
+            return View(BuildAppointmentVM(new Appointment()));
         }
+
         [HttpPost]
         public IActionResult Book(AppointmentVM vm)
         {
+            var input = vm?.appointment ?? new Appointment();
+            var isAdmin = User.IsInRole(AppRoles.Admin);
+            int? boundPatientId = null;
+
+            if (!isAdmin)
+            {
+                boundPatientId = User.GetPatientId();
+                if (boundPatientId == null)
+                {
+                    return Forbid();
+                }
+
+                // SC-B04: patients cannot supply PatientId or Status; server assigns both (TH-B06, R-AUTHZ-07).
+                ModelState.Remove("appointment.PatientId");
+                ModelState.Remove("appointment.Status");
+            }
 
             if (ModelState.IsValid)
             {
-                unitofwork.AppointmentR.Add(vm.appointment);
+                var appointmentToCreate = new Appointment
+                {
+                    Date = input.Date,
+                    Time = input.Time,
+                    Number = input.Number,
+                    DoctorId = input.DoctorId,
+                    PatientId = isAdmin ? input.PatientId : boundPatientId!.Value,
+                    Status = isAdmin ? input.Status : "Pending"
+                };
+
+                unitofwork.AppointmentR.Add(appointmentToCreate);
                 unitofwork.Save();
                 TempData["success"] = " Added Successfully";
                 return RedirectToAction("Index");
             }
-            else
-            {
-                var doctors = unitofwork.DoctorR.GetAll().Select(d => new SelectListItem
-                {
-                    Text = d.Name,
-                    Value = d.Id.ToString()
-                });
-                IEnumerable<SelectListItem> patients = unitofwork.PatientR.GetAll().Select(p => new SelectListItem
-                {
-                    Text = p.Name,
-                    Value = p.Id.ToString()
-                });
-                AppointmentVM appointmentVM = new AppointmentVM
-                {
-                    appointment = vm.appointment,
-                    doctorsSL = doctors,
-                    patientsSL = patients
-                };
-                return View(appointmentVM);
-            }
+
+            return View(BuildAppointmentVM(input));
         }
 
         //Edit
