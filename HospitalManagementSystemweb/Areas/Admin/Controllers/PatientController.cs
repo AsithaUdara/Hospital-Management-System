@@ -1,9 +1,14 @@
-﻿using Dataaccess.Repository.UnitofWork;
+using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Models;
+using HospitalManagementSystemweb.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
+    // SC-B01 / SC-B05: restrict patient administration to Admin area and Admin/Receptionist roles (TH-B02, TH-B02b, TH-B07).
+    [Area("Admin")]
+    [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Receptionist}")]
     public class PatientController : Controller
     {
         private readonly IUnitofwork unitofwork;
@@ -24,7 +29,7 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             return View();
         }
         [HttpPost]
-        public IActionResult Create(Patient patient)
+        public IActionResult Create([Bind("Name,Age,Gender,Phone,Address,BloodGroup,EmergencyContact")] Patient patient)
         {
             if (ModelState.IsValid)
             {
@@ -46,7 +51,7 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             return NotFound();
         }
         [HttpPost]
-        public IActionResult Edit(Patient patient)
+        public IActionResult Edit([Bind("Id,Name,Age,Gender,Phone,Address,BloodGroup,EmergencyContact")] Patient patient)
         {
             if (ModelState.IsValid)
             {
@@ -68,10 +73,14 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             }
             return NotFound();
         }
-        [HttpPost]
-        public IActionResult Delete(Patient patient)
+        [HttpPost, ActionName("Delete")]
+        public IActionResult DeleteConfirmed(int id)
         {
-
+            var patient = unitofwork.PatientR.Get(p => p.Id == id);
+            if (patient == null)
+            {
+                return NotFound();
+            }
 
             unitofwork.PatientR.remove(patient);
             unitofwork.Save();
@@ -83,7 +92,18 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         [HttpGet]
         public IActionResult GetAll()
         {
-            IEnumerable<Patient> patients = unitofwork.PatientR.GetAll();
+            // SC-B02: project explicitly to the Admin DataTable fields instead of serializing raw EF entities (R-AUTHZ-05, TH-B02).
+            var patients = unitofwork.PatientR.GetAll().Select(p => new
+            {
+                id = p.Id,
+                name = p.Name,
+                age = p.Age,
+                bloodGroup = p.BloodGroup,
+                gender = p.Gender,
+                phone = p.Phone,
+                emergencyContact = p.EmergencyContact,
+                address = p.Address
+            });
             return Json(new { data = patients });
         }
         #endregion

@@ -1,5 +1,7 @@
-﻿using Dataaccess.Repository.UnitofWork;
+using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Models;
+using HospitalManagementSystemweb.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Controller = Microsoft.AspNetCore.Mvc.Controller;
 using HttpGetAttribute = Microsoft.AspNetCore.Mvc.HttpGetAttribute;
@@ -8,6 +10,9 @@ using SelectListItem = Microsoft.AspNetCore.Mvc.Rendering.SelectListItem;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
+    // SC-B01 / SC-B05: restrict doctor management to Admin area and Admin role (TH-B01, TH-B07, R-AUTHZ-04).
+    [Area("Admin")]
+    [Authorize(Roles = AppRoles.Admin)]
     public class DoctorsController : Controller
     {
         private readonly IUnitofwork unitofwork;
@@ -38,7 +43,7 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             return View();
         }
         [HttpPost]
-        public IActionResult Create(Doctor doctor, IFormFile file)
+        public IActionResult Create([Bind("Name,Specialization,Phone,Email,AppointmentFee,YearsofExperience,DepartmentId")] Doctor doctor, IFormFile file)
         {
             string wwwRoot = _enviroment.WebRootPath;
             if (ModelState.IsValid)
@@ -80,7 +85,7 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             return NotFound();
         }
         [HttpPost]
-        public IActionResult Edit(Doctor doctor)
+        public IActionResult Edit([Bind("Id,Name,Specialization,Phone,Email,AppointmentFee,YearsofExperience,DepartmentId")] Doctor doctor)
         {
             if (ModelState.IsValid)
             {
@@ -119,27 +124,19 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 
             return NotFound();
         }
-        [HttpPost]
-        public IActionResult Delete(Doctor doctor)
+        [HttpPost, ActionName("Delete")]
+        public IActionResult DeleteConfirmed(int id)
         {
-            if (doctor != null)
+            var doctor = unitofwork.DoctorR.Get(d => d.Id == id);
+            if (doctor == null)
             {
-                unitofwork.DoctorR.remove(doctor);
-                unitofwork.Save();
-                TempData["delete"] = " Deleted Successfully ";
-                return RedirectToAction("Index");
-            }
-            else
-            {
-                IEnumerable<SelectListItem> departments = unitofwork.DepartmentR.GetAll().Select(d => new SelectListItem
-                {
-                    Text = d.Name,
-                    Value = d.Id.ToString()
-                });
-                ViewBag.departments = departments;
-                return View();
+                return NotFound();
             }
 
+            unitofwork.DoctorR.remove(doctor);
+            unitofwork.Save();
+            TempData["delete"] = " Deleted Successfully ";
+            return RedirectToAction("Index");
         }
 
         #region APICALLS

@@ -10,7 +10,8 @@ using Models.Models.ViewModel;
 
 namespace HospitalManagementSystemweb.Areas.User.Controllers
 {
-    // SC-A01: sign-in, registration and sign-out.
+    // SC-A01 / SC-B05: sign-in, registration and sign-out, isolated to the User area.
+    [Area("User")]
     [AntiforgeryRecovery]
     public class AccountController : Controller
     {

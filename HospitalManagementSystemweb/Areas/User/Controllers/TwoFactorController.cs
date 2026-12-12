@@ -9,9 +9,10 @@ using System.Text.Encodings.Web;
 
 namespace HospitalManagementSystemweb.Areas.User.Controllers
 {
-    // SC-A03: TOTP authenticator set-up for the signed-in user.
+    // SC-A03 / SC-B05: TOTP authenticator set-up for the signed-in user, isolated to the User area.
     // Required for Admins (see RequireAdminTwoFactorFilter), optional for patients.
     // Protected by the default-deny fallback policy (signed-in users only).
+    [Area("User")]
     public class TwoFactorController : Controller
     {
         private const string Issuer = "SIMS HMS";
