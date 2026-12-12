@@ -1,13 +1,17 @@
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 //using Models.Models.ViewModel;
 using Models.Models;
 using Models.Models.ViewModel;
 
-namespace HospitalManagementSystemweb.Areas.Admin.Controllers
+namespace HospitalManagementSystemweb.Areas.User.Controllers
 {
+    // SC-B05: isolate AppointmentController to User area and require Patient or Admin role (TH-B07).
+    [Area("User")]
+    [Authorize(Roles = $"{AppRoles.Patient},{AppRoles.Admin}")]
     public class AppointmentController : Controller
     {
         private readonly IUnitofwork unitofwork;

@@ -6,7 +6,8 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
-    // SC-B01: restrict patient administration and GetAll dump to Admin/Receptionist (TH-B02, TH-B02b, R-AUTHZ-03, R-AUTHZ-05).
+    // SC-B01 / SC-B05: restrict patient administration to Admin area and Admin/Receptionist roles (TH-B02, TH-B02b, TH-B07).
+    [Area("Admin")]
     [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Receptionist}")]
     public class PatientController : Controller
     {
@@ -28,7 +29,7 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             return View();
         }
         [HttpPost]
-        public IActionResult Create(Patient patient)
+        public IActionResult Create([Bind("Name,Age,Gender,Phone,Address,BloodGroup,EmergencyContact")] Patient patient)
         {
             if (ModelState.IsValid)
             {
@@ -50,7 +51,7 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             return NotFound();
         }
         [HttpPost]
-        public IActionResult Edit(Patient patient)
+        public IActionResult Edit([Bind("Id,Name,Age,Gender,Phone,Address,BloodGroup,EmergencyContact")] Patient patient)
         {
             if (ModelState.IsValid)
             {
@@ -72,10 +73,14 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             }
             return NotFound();
         }
-        [HttpPost]
-        public IActionResult Delete(Patient patient)
+        [HttpPost, ActionName("Delete")]
+        public IActionResult DeleteConfirmed(int id)
         {
-
+            var patient = unitofwork.PatientR.Get(p => p.Id == id);
+            if (patient == null)
+            {
+                return NotFound();
+            }
 
             unitofwork.PatientR.remove(patient);
             unitofwork.Save();

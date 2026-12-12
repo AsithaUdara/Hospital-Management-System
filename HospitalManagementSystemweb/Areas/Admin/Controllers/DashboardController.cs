@@ -6,7 +6,8 @@ using Models.Models.ViewModel;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
-    // SC-B01: restrict hospital dashboard metrics to Admin role (TH-B01, R-AUTHZ-01).
+    // SC-B01 / SC-B05: restrict hospital dashboard metrics to Admin area and Admin role (TH-B01, TH-B07, R-AUTHZ-01).
+    [Area("Admin")]
     [Authorize(Roles = AppRoles.Admin)]
     public class DashboardController : Controller
     {

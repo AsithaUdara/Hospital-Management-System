@@ -8,7 +8,8 @@ using Models.Models;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
-    // SC-B01: restrict department management to Admin role (TH-B01).
+    // SC-B01 / SC-B05: restrict department management to Admin area and Admin role (TH-B01, TH-B07, R-AUTHZ-04).
+    [Area("Admin")]
     [Authorize(Roles = AppRoles.Admin)]
     public class DepartmentController : Controller
     {
@@ -38,7 +39,7 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             return View();
         }
         [HttpPost]
-        public IActionResult Create(Department dep)
+        public IActionResult Create([Bind("Name")] Department dep)
         {
             if (ModelState.IsValid)
             {
@@ -63,7 +64,7 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             return NotFound();
         }
         [HttpPost, ActionName("Edit")]
-        public IActionResult EditConfirm(Department dep)
+        public IActionResult EditConfirm([Bind("Id,Name")] Department dep)
         {
             if (ModelState.IsValid)
             {

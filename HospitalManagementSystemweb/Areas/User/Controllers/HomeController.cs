@@ -5,6 +5,8 @@ using System.Diagnostics;
 
 namespace HospitalManagementSystemweb.Areas.User.Controllers
 {
+    // SC-B05: bind HomeController explicitly to the User area (TH-B07).
+    [Area("User")]
     public class HomeController : Controller
     {
         private readonly ILogger<HomeController> _logger;
