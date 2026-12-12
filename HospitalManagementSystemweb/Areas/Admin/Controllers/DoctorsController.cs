@@ -1,5 +1,7 @@
-﻿using Dataaccess.Repository.UnitofWork;
+using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Models;
+using HospitalManagementSystemweb.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Controller = Microsoft.AspNetCore.Mvc.Controller;
 using HttpGetAttribute = Microsoft.AspNetCore.Mvc.HttpGetAttribute;
@@ -8,6 +10,8 @@ using SelectListItem = Microsoft.AspNetCore.Mvc.Rendering.SelectListItem;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
+    // SC-B01: restrict doctor management to Admin role (TH-B01).
+    [Authorize(Roles = AppRoles.Admin)]
     public class DoctorsController : Controller
     {
         private readonly IUnitofwork unitofwork;

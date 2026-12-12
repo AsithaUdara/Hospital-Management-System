@@ -1,9 +1,13 @@
-﻿using Dataaccess.Repository.UnitofWork;
+using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Models;
+using HospitalManagementSystemweb.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
+    // SC-B01: restrict patient administration and GetAll dump to Admin/Receptionist (TH-B02, TH-B02b, R-AUTHZ-03, R-AUTHZ-05).
+    [Authorize(Roles = $"{AppRoles.Admin},{AppRoles.Receptionist}")]
     public class PatientController : Controller
     {
         private readonly IUnitofwork unitofwork;

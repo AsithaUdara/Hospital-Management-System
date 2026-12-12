@@ -1,11 +1,15 @@
-﻿//using Models.Models.ViewModel;
+//using Models.Models.ViewModel;
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Dataaccess.Data;
+using HospitalManagementSystemweb.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Models.Models;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
+    // SC-B01: restrict department management to Admin role (TH-B01).
+    [Authorize(Roles = AppRoles.Admin)]
     public class DepartmentController : Controller
     {
         private readonly MyCmsDbContext _db;

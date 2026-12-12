@@ -1,9 +1,13 @@
-﻿using Dataaccess.Repository.UnitofWork;
+using Dataaccess.Repository.UnitofWork;
+using HospitalManagementSystemweb.Security;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Models.Models.ViewModel;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
+    // SC-B01: restrict hospital dashboard metrics to Admin role (TH-B01, R-AUTHZ-01).
+    [Authorize(Roles = AppRoles.Admin)]
     public class DashboardController : Controller
     {
         private readonly IUnitofwork unitofwork;
