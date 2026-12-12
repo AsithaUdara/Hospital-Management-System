@@ -87,7 +87,18 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         [HttpGet]
         public IActionResult GetAll()
         {
-            IEnumerable<Patient> patients = unitofwork.PatientR.GetAll();
+            // SC-B02: project explicitly to the Admin DataTable fields instead of serializing raw EF entities (R-AUTHZ-05, TH-B02).
+            var patients = unitofwork.PatientR.GetAll().Select(p => new
+            {
+                id = p.Id,
+                name = p.Name,
+                age = p.Age,
+                bloodGroup = p.BloodGroup,
+                gender = p.Gender,
+                phone = p.Phone,
+                emergencyContact = p.EmergencyContact,
+                address = p.Address
+            });
             return Json(new { data = patients });
         }
         #endregion

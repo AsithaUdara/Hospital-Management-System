@@ -1,4 +1,5 @@
-﻿using Dataaccess.Repository.UnitofWork;
+using Dataaccess.Repository.UnitofWork;
+using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
 //using Models.Models.ViewModel;
@@ -20,7 +21,10 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         //Index
         public IActionResult Index()
         {
-            IEnumerable<Appointment> appointments = unitofwork.AppointmentR.GetAll(includeProperties: "Doctor,Patient");
+            if (!TryGetScopedAppointments(out var appointments))
+            {
+                return Forbid();
+            }
             return View(appointments);
         }
         [HttpPost]
@@ -164,8 +168,45 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         [HttpGet]
         public IActionResult GetAll()
         {
-            IEnumerable<Appointment> appointments = unitofwork.AppointmentR.GetAll(includeProperties: "Doctor,Patient");
-            return Json(new { data = appointments });
+            if (!TryGetScopedAppointments(out var appointments))
+            {
+                return Forbid();
+            }
+
+            // SC-B02: project to minimal fields so Patient PII (Phone, Address, BloodGroup, EmergencyContact) is never exposed (TH-B03, R-AUTHZ-08).
+            var projected = appointments.Select(a => new
+            {
+                id = a.Id,
+                number = a.Number,
+                status = a.Status,
+                date = a.Date,
+                time = a.Time,
+                patient = new { name = a.Patient?.Name },
+                doctor = new { name = a.Doctor?.Name }
+            });
+
+            return Json(new { data = projected });
+        }
+
+        // SC-B02: restrict hospital-wide appointment listings to Admin; scope patients to their own PatientId.
+        private bool TryGetScopedAppointments(out IEnumerable<Appointment> appointments)
+        {
+            var all = unitofwork.AppointmentR.GetAll(includeProperties: "Doctor,Patient");
+            if (User.IsInRole(AppRoles.Admin))
+            {
+                appointments = all;
+                return true;
+            }
+
+            var patientId = User.GetPatientId();
+            if (patientId == null)
+            {
+                appointments = Enumerable.Empty<Appointment>();
+                return false;
+            }
+
+            appointments = all.Where(a => a.PatientId == patientId.Value).ToList();
+            return true;
         }
 
         #endregion
