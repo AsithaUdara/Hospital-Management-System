@@ -90,35 +90,52 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         //Edit
         public IActionResult Edit(int id)
         {
-            var doctors = unitofwork.DoctorR.GetAll().Select(d => new SelectListItem
+            var denial = TryFindOwnedAppointment(id, out var existing);
+            if (denial != null)
             {
-                Text = d.Name,
-                Value = d.Id.ToString()
-            });
-            IEnumerable<SelectListItem> patients = unitofwork.PatientR.GetAll().Select(p => new SelectListItem
-            {
-                Text = p.Name,
-                Value = p.Id.ToString()
-            });
-            AppointmentVM appointment = new AppointmentVM
-            {
-                appointment = unitofwork.AppointmentR.Get(a => a.Id == id),
-                doctorsSL = doctors,
-                patientsSL = patients
-            };
-
-            if (appointment != null)
-            {
-                return View(appointment);
+                return denial;
             }
 
-            return NotFound();
+            return View(BuildAppointmentVM(existing!));
         }
+
         [HttpPost]
         public IActionResult Edit(AppointmentVM app)
         {
+            if (app?.appointment == null)
+            {
+                return NotFound();
+            }
 
-            unitofwork.AppointmentR.Update(app.appointment);
+            // SC-B03: verify ownership before validating or modifying the appointment (TH-B04, TH-B05, R-AUTHZ-02).
+            var denial = TryFindOwnedAppointment(app.appointment.Id, out var existing);
+            if (denial != null)
+            {
+                return denial;
+            }
+
+            if (!User.IsInRole(AppRoles.Admin))
+            {
+                ModelState.Remove("appointment.Status");
+                ModelState.Remove("appointment.PatientId");
+            }
+
+            if (!ModelState.IsValid)
+            {
+                return View(BuildAppointmentVM(app.appointment));
+            }
+
+            existing!.Date = app.appointment.Date;
+            existing.Time = app.appointment.Time;
+            existing.Number = app.appointment.Number;
+            existing.DoctorId = app.appointment.DoctorId;
+            if (User.IsInRole(AppRoles.Admin))
+            {
+                existing.PatientId = app.appointment.PatientId;
+                existing.Status = app.appointment.Status;
+            }
+
+            unitofwork.AppointmentR.Update(existing);
             unitofwork.Save();
             TempData["update"] = " Updated Successfullly ";
             return RedirectToAction("Index");
@@ -127,41 +144,78 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         //Delete
         public IActionResult Delete(int id)
         {
+            var denial = TryFindOwnedAppointment(id, out var existing);
+            if (denial != null)
+            {
+                return denial;
+            }
+
+            return View(BuildAppointmentVM(existing!));
+        }
+
+        [HttpPost]
+        public IActionResult Delete(AppointmentVM app)
+        {
+            if (app?.appointment == null)
+            {
+                return NotFound();
+            }
+
+            // SC-B03: re-fetch from DB and verify ownership before deletion (TH-B05, R-AUTHZ-06).
+            var denial = TryFindOwnedAppointment(app.appointment.Id, out var existing);
+            if (denial != null)
+            {
+                return denial;
+            }
+
+            unitofwork.AppointmentR.remove(existing!);
+            unitofwork.Save();
+            TempData["delete"] = " Deleted Successfully";
+            return RedirectToAction("Index");
+        }
+
+        // SC-B03: centralized object-level ownership check for appointments (IDOR prevention).
+        private IActionResult? TryFindOwnedAppointment(int id, out Appointment? appointment)
+        {
+            appointment = unitofwork.AppointmentR.Get(a => a.Id == id);
+            if (appointment == null)
+            {
+                return NotFound();
+            }
+
+            if (!User.IsInRole(AppRoles.Admin))
+            {
+                var patientId = User.GetPatientId();
+                if (patientId == null || appointment.PatientId != patientId.Value)
+                {
+                    return Forbid();
+                }
+            }
+
+            return null;
+        }
+
+        private AppointmentVM BuildAppointmentVM(Appointment appointment)
+        {
             var doctors = unitofwork.DoctorR.GetAll().Select(d => new SelectListItem
             {
                 Text = d.Name,
                 Value = d.Id.ToString()
             });
-            IEnumerable<SelectListItem> patients = unitofwork.PatientR.GetAll().Select(p => new SelectListItem
+            var patients = User.IsInRole(AppRoles.Admin)
+                ? unitofwork.PatientR.GetAll().Select(p => new SelectListItem
+                {
+                    Text = p.Name,
+                    Value = p.Id.ToString()
+                })
+                : Enumerable.Empty<SelectListItem>();
+
+            return new AppointmentVM
             {
-                Text = p.Name,
-                Value = p.Id.ToString()
-            });
-            AppointmentVM appointment = new AppointmentVM
-            {
-                appointment = unitofwork.AppointmentR.Get(a => a.Id == id),
+                appointment = appointment,
                 doctorsSL = doctors,
                 patientsSL = patients
             };
-
-            if (appointment != null)
-            {
-                return View(appointment);
-            }
-
-            return NotFound();
-        }
-        [HttpPost]
-        public IActionResult Delete(AppointmentVM app)
-        {
-            if (app != null)
-            {
-                unitofwork.AppointmentR.remove(app.appointment);
-                unitofwork.Save();
-                TempData["delete"] = " Deleted Successfully";
-                return RedirectToAction("Index");
-            }
-            return NotFound();
         }
 
         #region APICALLS
