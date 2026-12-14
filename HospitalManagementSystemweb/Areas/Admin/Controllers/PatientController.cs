@@ -1,3 +1,4 @@
+
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Models;
 using HospitalManagementSystemweb.Security;
@@ -87,6 +88,12 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         [HttpPost]
         public IActionResult Edit(PatientInputVM vm)
         {
+            // SC-INP-E03: Reject invalid patient identifiers.
+            if (vm.Id <= 0)
+            {
+                return BadRequest();
+            }
+
             if (ModelState.IsValid)
             {
                 var patient = unitofwork.PatientR.Get(p => p.Id == vm.Id);
@@ -129,6 +136,12 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         [HttpPost, ActionName("Delete")]
         public IActionResult DeleteConfirmed(int id)
         {
+            // SC-INP-E03: Reject invalid delete requests.
+            if (!ModelState.IsValid || id <= 0)
+            {
+                return BadRequest();
+            }
+
             var patient = unitofwork.PatientR.Get(p => p.Id == id);
 
             if (patient == null)

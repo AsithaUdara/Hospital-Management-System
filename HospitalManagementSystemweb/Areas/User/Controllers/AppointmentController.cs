@@ -1,3 +1,4 @@
+
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
@@ -76,6 +77,9 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                 input.Status = "Pending";
             }
 
+            // SC-INP-E03: Verify appointment input and related records.
+            ValidateAppointmentInput(input);
+
             if (ModelState.IsValid)
             {
                 var appointmentToCreate = new Appointment
@@ -132,6 +136,12 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
         {
             var input = app.appointment;
 
+            // SC-INP-E03: Reject invalid appointment identifiers.
+            if (input.Id <= 0)
+            {
+                return BadRequest();
+            }
+
             // SC-B03: verify ownership before validating or modifying
             // the appointment (TH-B04, TH-B05, R-AUTHZ-02).
             var denial = TryFindOwnedAppointment(
@@ -152,6 +162,9 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                 input.PatientId = existing!.PatientId;
                 input.Status = existing.Status;
             }
+
+            // SC-INP-E03: Verify appointment input and related records.
+            ValidateAppointmentInput(input);
 
             if (!ModelState.IsValid)
             {
@@ -194,6 +207,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
         public IActionResult Delete(
             [Bind(Prefix = "appointment")] AppointmentDeleteInputVM input)
         {
+            // SC-INP-E03: Reject invalid delete requests.
             if (!ModelState.IsValid || input.Id <= 0)
             {
                 return BadRequest();
@@ -214,6 +228,36 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
 
             TempData["delete"] = " Deleted Successfully";
             return RedirectToAction("Index");
+        }
+
+        // SC-INP-E03: Validate appointment data and foreign keys.
+        private void ValidateAppointmentInput(
+            AdminAppointmentInputVM input)
+        {
+            if (input.DoctorId <= 0 ||
+                unitofwork.DoctorR.Get(
+                    d => d.Id == input.DoctorId) == null)
+            {
+                ModelState.AddModelError(
+                    "appointment.DoctorId",
+                    "The selected doctor does not exist.");
+            }
+
+            if (input.PatientId <= 0 ||
+                unitofwork.PatientR.Get(
+                    p => p.Id == input.PatientId) == null)
+            {
+                ModelState.AddModelError(
+                    "appointment.PatientId",
+                    "The selected patient does not exist.");
+            }
+
+            if (input.Date == default(DateOnly))
+            {
+                ModelState.AddModelError(
+                    "appointment.Date",
+                    "Enter a valid appointment date.");
+            }
         }
 
         // SC-B03: centralized object-level ownership check

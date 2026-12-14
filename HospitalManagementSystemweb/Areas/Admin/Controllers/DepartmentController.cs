@@ -1,3 +1,4 @@
+
 //using Models.Models.ViewModel;
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Dataaccess.Data;
@@ -86,6 +87,12 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         [HttpPost, ActionName("Edit")]
         public IActionResult EditConfirm(DepartmentInputVM vm)
         {
+            // SC-INP-E03: Reject invalid department identifiers.
+            if (vm.Id <= 0)
+            {
+                return BadRequest();
+            }
+
             if (!ModelState.IsValid)
             {
                 return View("Edit", vm);
@@ -122,6 +129,12 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         [HttpPost, ActionName("Delete")]
         public IActionResult DeleteConfirmed(int id)
         {
+            // SC-INP-E03: Reject invalid delete requests.
+            if (!ModelState.IsValid || id <= 0)
+            {
+                return BadRequest();
+            }
+
             var department = unitofwork.DepartmentR.Get(d => d.Id == id);
 
             if (department != null)

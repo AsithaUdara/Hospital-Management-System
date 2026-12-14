@@ -1,3 +1,4 @@
+
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Models;
 using HospitalManagementSystemweb.Security;
@@ -50,6 +51,9 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         [HttpPost]
         public IActionResult Create(DoctorInputVM vm)
         {
+            // SC-INP-E03: Verify that the selected department exists.
+            ValidateDepartment(vm.DepartmentId);
+
             if (ModelState.IsValid)
             {
                 var doctor = new Doctor
@@ -120,6 +124,9 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         [HttpPost]
         public IActionResult Edit(DoctorInputVM vm)
         {
+            // SC-INP-E03: Verify that the selected department exists.
+            ValidateDepartment(vm.DepartmentId);
+
             if (ModelState.IsValid)
             {
                 var doctor = unitofwork.DoctorR.Get(d => d.Id == vm.Id);
@@ -180,6 +187,12 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         [HttpPost, ActionName("Delete")]
         public IActionResult DeleteConfirmed(int id)
         {
+            // SC-INP-E03: Reject invalid delete requests.
+            if (!ModelState.IsValid || id <= 0)
+            {
+                return BadRequest();
+            }
+
             var doctor = unitofwork.DoctorR.Get(d => d.Id == id);
 
             if (doctor == null)
@@ -192,6 +205,18 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 
             TempData["delete"] = " Deleted Successfully ";
             return RedirectToAction("Index");
+        }
+
+        // SC-INP-E03: Server-side foreign key existence validation.
+        private void ValidateDepartment(int departmentId)
+        {
+            if (departmentId <= 0 ||
+                unitofwork.DepartmentR.Get(d => d.Id == departmentId) == null)
+            {
+                ModelState.AddModelError(
+                    "DepartmentId",
+                    "The selected department does not exist.");
+            }
         }
 
         #region APICALLS
