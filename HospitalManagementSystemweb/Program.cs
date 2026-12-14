@@ -147,6 +147,10 @@ if (!string.IsNullOrEmpty(sqlTlsWarning))
 await IdentitySeeder.SeedAsync(app.Services);
 
 // Configure the HTTP request pipeline.
+
+// SC-INP-E05: Apply security headers globally.
+app.UseMiddleware<SecurityHeadersMiddleware>();
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
