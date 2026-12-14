@@ -1,8 +1,10 @@
+
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Models;
 using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Models.Models.ViewModel.Input;
 using Controller = Microsoft.AspNetCore.Mvc.Controller;
 using HttpGetAttribute = Microsoft.AspNetCore.Mvc.HttpGetAttribute;
 using HttpPostAttribute = Microsoft.AspNetCore.Mvc.HttpPostAttribute;
@@ -18,7 +20,7 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         private readonly IUnitofwork unitofwork;
         private readonly IWebHostEnvironment _enviroment;
 
-        public DoctorsController(IUnitofwork context,IWebHostEnvironment environment)
+        public DoctorsController(IUnitofwork context, IWebHostEnvironment environment)
         {
             unitofwork = context;
             _enviroment = environment;
@@ -39,17 +41,35 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
                 Text = d.Name,
                 Value = d.Id.ToString()
             });
+
             ViewBag.departments = departments;
-            return View();
+
+            return View(new DoctorInputVM());
         }
+
+        // SC-INP-E01: Bind only to a dedicated input ViewModel.
         [HttpPost]
-        public IActionResult Create([Bind("Name,Specialization,Phone,Email,AppointmentFee,YearsofExperience,DepartmentId")] Doctor doctor, IFormFile file)
+        public IActionResult Create(DoctorInputVM vm)
         {
-            string wwwRoot = _enviroment.WebRootPath;
+            // SC-INP-E03: Verify that the selected department exists.
+            ValidateDepartment(vm.DepartmentId);
+
             if (ModelState.IsValid)
             {
+                var doctor = new Doctor
+                {
+                    Name = vm.Name,
+                    Specialization = vm.Specialization,
+                    Phone = vm.Phone,
+                    Email = vm.Email,
+                    AppointmentFee = vm.AppointmentFee,
+                    YearsofExperience = vm.YearsofExperience,
+                    DepartmentId = vm.DepartmentId
+                };
+
                 unitofwork.DoctorR.Add(doctor);
                 unitofwork.Save();
+
                 TempData["success"] = " Added Successfully";
                 return RedirectToAction("Index");
             }
@@ -60,37 +80,72 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
                     Text = d.Name,
                     Value = d.Id.ToString()
                 });
+
                 ViewBag.departments = departments;
-                return View();
+
+                return View(vm);
             }
-
-
         }
 
         //Edit
         public IActionResult Edit(int id)
         {
             var doctor = unitofwork.DoctorR.Get(d => d.Id == id);
+
             IEnumerable<SelectListItem> departments = unitofwork.DepartmentR.GetAll().Select(d => new SelectListItem
             {
                 Text = d.Name,
                 Value = d.Id.ToString()
             });
+
             ViewBag.departments = departments;
+
             if (doctor != null)
             {
-                return View(doctor);
+                var vm = new DoctorInputVM
+                {
+                    Id = doctor.Id,
+                    Name = doctor.Name,
+                    Specialization = doctor.Specialization,
+                    Phone = doctor.Phone,
+                    Email = doctor.Email,
+                    AppointmentFee = doctor.AppointmentFee,
+                    YearsofExperience = doctor.YearsofExperience,
+                    DepartmentId = doctor.DepartmentId
+                };
+
+                return View(vm);
             }
 
             return NotFound();
         }
+
+        // SC-INP-E01: Load the existing entity and map only permitted fields.
         [HttpPost]
-        public IActionResult Edit([Bind("Id,Name,Specialization,Phone,Email,AppointmentFee,YearsofExperience,DepartmentId")] Doctor doctor)
+        public IActionResult Edit(DoctorInputVM vm)
         {
+            // SC-INP-E03: Verify that the selected department exists.
+            ValidateDepartment(vm.DepartmentId);
+
             if (ModelState.IsValid)
             {
-                unitofwork.DoctorR.Update(doctor);
+                var doctor = unitofwork.DoctorR.Get(d => d.Id == vm.Id);
+
+                if (doctor == null)
+                {
+                    return NotFound();
+                }
+
+                doctor.Name = vm.Name;
+                doctor.Specialization = vm.Specialization;
+                doctor.Phone = vm.Phone;
+                doctor.Email = vm.Email;
+                doctor.AppointmentFee = vm.AppointmentFee;
+                doctor.YearsofExperience = vm.YearsofExperience;
+                doctor.DepartmentId = vm.DepartmentId;
+
                 unitofwork.Save();
+
                 TempData["update"] = " Updated Successfullly ";
                 return RedirectToAction("Index");
             }
@@ -101,22 +156,26 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
                     Text = d.Name,
                     Value = d.Id.ToString()
                 });
-                ViewBag.departments = departments;
-                return View();
-            }
 
+                ViewBag.departments = departments;
+
+                return View(vm);
+            }
         }
 
         //Delete
         public IActionResult Delete(int id)
         {
             var doctor = unitofwork.DoctorR.Get(d => d.Id == id);
+
             IEnumerable<SelectListItem> departments = unitofwork.DepartmentR.GetAll().Select(d => new SelectListItem
             {
                 Text = d.Name,
                 Value = d.Id.ToString()
             });
+
             ViewBag.departments = departments;
+
             if (doctor != null)
             {
                 return View(doctor);
@@ -124,10 +183,18 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 
             return NotFound();
         }
+
         [HttpPost, ActionName("Delete")]
         public IActionResult DeleteConfirmed(int id)
         {
+            // SC-INP-E03: Reject invalid delete requests.
+            if (!ModelState.IsValid || id <= 0)
+            {
+                return BadRequest();
+            }
+
             var doctor = unitofwork.DoctorR.Get(d => d.Id == id);
+
             if (doctor == null)
             {
                 return NotFound();
@@ -135,18 +202,32 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 
             unitofwork.DoctorR.remove(doctor);
             unitofwork.Save();
+
             TempData["delete"] = " Deleted Successfully ";
             return RedirectToAction("Index");
         }
 
+        // SC-INP-E03: Server-side foreign key existence validation.
+        private void ValidateDepartment(int departmentId)
+        {
+            if (departmentId <= 0 ||
+                unitofwork.DepartmentR.Get(d => d.Id == departmentId) == null)
+            {
+                ModelState.AddModelError(
+                    "DepartmentId",
+                    "The selected department does not exist.");
+            }
+        }
+
         #region APICALLS
+
         [HttpGet]
         public IActionResult GetAll()
         {
             IEnumerable<Doctor> doctors = unitofwork.DoctorR.GetAll(includeProperties: "Department");
             return Json(new { data = doctors });
         }
-        #endregion
 
+        #endregion
     }
 }
