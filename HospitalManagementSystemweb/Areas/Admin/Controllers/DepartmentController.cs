@@ -5,6 +5,7 @@ using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Models.Models;
+using Models.Models.ViewModel.Input;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
@@ -15,12 +16,12 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
     {
         private readonly MyCmsDbContext _db;
         private readonly IUnitofwork unitofwork;
+
         public DepartmentController(IUnitofwork _unitofwork, MyCmsDbContext db)
         {
             unitofwork = _unitofwork;
             _db = db;
         }
-
 
         //Index
         public IActionResult Index()
@@ -28,85 +29,122 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
             var deparment = unitofwork.DepartmentR.GetAll();
             return View(deparment);
         }
+
         [HttpPost]
         public IActionResult Index(string? search)
         {
             return View();
         }
+
         //Create
         public IActionResult Create()
         {
-            return View();
+            return View(new DepartmentInputVM());
         }
+
+        // SC-INP-E01: Bind only to a dedicated input ViewModel.
         [HttpPost]
-        public IActionResult Create([Bind("Name")] Department dep)
+        public IActionResult Create(DepartmentInputVM vm)
         {
             if (ModelState.IsValid)
             {
+                var dep = new Department
+                {
+                    Name = vm.Name
+                };
+
                 unitofwork.DepartmentR.Add(dep);
                 unitofwork.Save();
+
                 TempData["success"] = " Added Successfully";
                 return RedirectToAction("Index");
             }
 
-            return View();
-
+            return View(vm);
         }
+
         //Edit
         public IActionResult Edit(int id)
         {
-
             var department = unitofwork.DepartmentR.Get(p => p.Id == id);
+
             if (department != null)
             {
-                return View(department);
+                var vm = new DepartmentInputVM
+                {
+                    Id = department.Id,
+                    Name = department.Name
+                };
+
+                return View(vm);
             }
+
             return NotFound();
         }
+
+        // SC-INP-E01: Load the existing entity and map only permitted fields.
         [HttpPost, ActionName("Edit")]
-        public IActionResult EditConfirm([Bind("Id,Name")] Department dep)
+        public IActionResult EditConfirm(DepartmentInputVM vm)
         {
-            if (ModelState.IsValid)
+            if (!ModelState.IsValid)
             {
-                unitofwork.DepartmentR.Update(dep);
-                unitofwork.Save();
-                TempData["update"] = " Updated Successfullly ";
-                return RedirectToAction("Index");
+                return View("Edit", vm);
             }
-            return NotFound();
+
+            var department = unitofwork.DepartmentR.Get(p => p.Id == vm.Id);
+
+            if (department == null)
+            {
+                return NotFound();
+            }
+
+            department.Name = vm.Name;
+
+            unitofwork.Save();
+
+            TempData["update"] = " Updated Successfullly ";
+            return RedirectToAction("Index");
         }
+
         //Delete
         public IActionResult Delete(int id)
         {
             var department = unitofwork.DepartmentR.Get(p => p.Id == id);
+
             if (department != null)
             {
                 return View(department);
             }
+
             return NotFound();
         }
+
         [HttpPost, ActionName("Delete")]
         public IActionResult DeleteConfirmed(int id)
         {
             var department = unitofwork.DepartmentR.Get(d => d.Id == id);
+
             if (department != null)
             {
                 unitofwork.DepartmentR.remove(department);
                 unitofwork.Save();
+
                 TempData["delete"] = " Deleted Successfully";
                 return RedirectToAction("Index");
             }
 
             return NotFound();
         }
+
         #region APICALLS
+
         [HttpGet]
         public IActionResult GetAll()
         {
             IEnumerable<Department> departments = unitofwork.DepartmentR.GetAll();
             return Json(new { data = departments });
         }
-        #endregion
 
+        #endregion
     }
 }

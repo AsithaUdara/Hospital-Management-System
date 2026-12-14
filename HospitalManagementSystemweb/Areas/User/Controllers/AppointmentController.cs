@@ -3,9 +3,9 @@ using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
-//using Models.Models.ViewModel;
 using Models.Models;
 using Models.Models.ViewModel;
+using Models.Models.ViewModel.Input;
 
 namespace HospitalManagementSystemweb.Areas.User.Controllers
 {
@@ -15,12 +15,11 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
     public class AppointmentController : Controller
     {
         private readonly IUnitofwork unitofwork;
+
         public AppointmentController(IUnitofwork iuow)
         {
             unitofwork = iuow;
-            
         }
-
 
         //Index
         public IActionResult Index()
@@ -29,8 +28,10 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             {
                 return Forbid();
             }
+
             return View(appointments);
         }
+
         [HttpPost]
         public IActionResult Index(string? search)
         {
@@ -45,27 +46,34 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                 return Forbid();
             }
 
-            return View(BuildAppointmentVM(new Appointment()));
+            return View(BuildAppointmentFormVM(
+                new AdminAppointmentInputVM()));
         }
 
+        // SC-INP-E01: Bind to a dedicated input ViewModel.
         [HttpPost]
-        public IActionResult Book(AppointmentVM vm)
+        public IActionResult Book(AppointmentFormVM vm)
         {
-            var input = vm?.appointment ?? new Appointment();
+            var input = vm.appointment;
             var isAdmin = User.IsInRole(AppRoles.Admin);
             int? boundPatientId = null;
 
             if (!isAdmin)
             {
                 boundPatientId = User.GetPatientId();
+
                 if (boundPatientId == null)
                 {
                     return Forbid();
                 }
 
-                // SC-B04: patients cannot supply PatientId or Status; server assigns both (TH-B06, R-AUTHZ-07).
+                // SC-B04: patients cannot supply PatientId or Status;
+                // server assigns both (TH-B06, R-AUTHZ-07).
                 ModelState.Remove("appointment.PatientId");
                 ModelState.Remove("appointment.Status");
+
+                input.PatientId = boundPatientId.Value;
+                input.Status = "Pending";
             }
 
             if (ModelState.IsValid)
@@ -76,69 +84,94 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                     Time = input.Time,
                     Number = input.Number,
                     DoctorId = input.DoctorId,
-                    PatientId = isAdmin ? input.PatientId : boundPatientId!.Value,
-                    Status = isAdmin ? input.Status : "Pending"
+                    PatientId = isAdmin
+                        ? input.PatientId
+                        : boundPatientId!.Value,
+                    Status = isAdmin
+                        ? input.Status
+                        : "Pending"
                 };
 
                 unitofwork.AppointmentR.Add(appointmentToCreate);
                 unitofwork.Save();
+
                 TempData["success"] = " Added Successfully";
                 return RedirectToAction("Index");
             }
 
-            return View(BuildAppointmentVM(input));
+            return View(BuildAppointmentFormVM(input));
         }
 
         //Edit
         public IActionResult Edit(int id)
         {
             var denial = TryFindOwnedAppointment(id, out var existing);
+
             if (denial != null)
             {
                 return denial;
             }
 
-            return View(BuildAppointmentVM(existing!));
+            var input = new AdminAppointmentInputVM
+            {
+                Id = existing!.Id,
+                Date = existing.Date,
+                Time = existing.Time,
+                Number = existing.Number,
+                DoctorId = existing.DoctorId,
+                PatientId = existing.PatientId,
+                Status = existing.Status
+            };
+
+            return View(BuildAppointmentFormVM(input));
         }
 
+        // SC-INP-E01: Map only permitted fields to the existing entity.
         [HttpPost]
-        public IActionResult Edit(AppointmentVM app)
+        public IActionResult Edit(AppointmentFormVM app)
         {
-            if (app?.appointment == null)
-            {
-                return NotFound();
-            }
+            var input = app.appointment;
 
-            // SC-B03: verify ownership before validating or modifying the appointment (TH-B04, TH-B05, R-AUTHZ-02).
-            var denial = TryFindOwnedAppointment(app.appointment.Id, out var existing);
+            // SC-B03: verify ownership before validating or modifying
+            // the appointment (TH-B04, TH-B05, R-AUTHZ-02).
+            var denial = TryFindOwnedAppointment(
+                input.Id, out var existing);
+
             if (denial != null)
             {
                 return denial;
             }
 
-            if (!User.IsInRole(AppRoles.Admin))
+            var isAdmin = User.IsInRole(AppRoles.Admin);
+
+            if (!isAdmin)
             {
                 ModelState.Remove("appointment.Status");
                 ModelState.Remove("appointment.PatientId");
+
+                input.PatientId = existing!.PatientId;
+                input.Status = existing.Status;
             }
 
             if (!ModelState.IsValid)
             {
-                return View(BuildAppointmentVM(app.appointment));
+                return View(BuildAppointmentFormVM(input));
             }
 
-            existing!.Date = app.appointment.Date;
-            existing.Time = app.appointment.Time;
-            existing.Number = app.appointment.Number;
-            existing.DoctorId = app.appointment.DoctorId;
-            if (User.IsInRole(AppRoles.Admin))
+            existing!.Date = input.Date;
+            existing.Time = input.Time;
+            existing.Number = input.Number;
+            existing.DoctorId = input.DoctorId;
+
+            if (isAdmin)
             {
-                existing.PatientId = app.appointment.PatientId;
-                existing.Status = app.appointment.Status;
+                existing.PatientId = input.PatientId;
+                existing.Status = input.Status;
             }
 
-            unitofwork.AppointmentR.Update(existing);
+            // SC-INP-E01: Save the tracked entity without a blanket Update.
             unitofwork.Save();
+
             TempData["update"] = " Updated Successfullly ";
             return RedirectToAction("Index");
         }
@@ -147,6 +180,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
         public IActionResult Delete(int id)
         {
             var denial = TryFindOwnedAppointment(id, out var existing);
+
             if (denial != null)
             {
                 return denial;
@@ -155,16 +189,21 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             return View(BuildAppointmentVM(existing!));
         }
 
+        // SC-INP-E01: Bind only the identifier required for deletion.
         [HttpPost]
-        public IActionResult Delete(AppointmentVM app)
+        public IActionResult Delete(
+            [Bind(Prefix = "appointment")] AppointmentDeleteInputVM input)
         {
-            if (app?.appointment == null)
+            if (!ModelState.IsValid || input.Id <= 0)
             {
-                return NotFound();
+                return BadRequest();
             }
 
-            // SC-B03: re-fetch from DB and verify ownership before deletion (TH-B05, R-AUTHZ-06).
-            var denial = TryFindOwnedAppointment(app.appointment.Id, out var existing);
+            // SC-B03: re-fetch from DB and verify ownership before
+            // deletion (TH-B05, R-AUTHZ-06).
+            var denial = TryFindOwnedAppointment(
+                input.Id, out var existing);
+
             if (denial != null)
             {
                 return denial;
@@ -172,14 +211,18 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
 
             unitofwork.AppointmentR.remove(existing!);
             unitofwork.Save();
+
             TempData["delete"] = " Deleted Successfully";
             return RedirectToAction("Index");
         }
 
-        // SC-B03: centralized object-level ownership check for appointments (IDOR prevention).
-        private IActionResult? TryFindOwnedAppointment(int id, out Appointment? appointment)
+        // SC-B03: centralized object-level ownership check
+        // for appointments (IDOR prevention).
+        private IActionResult? TryFindOwnedAppointment(
+            int id, out Appointment? appointment)
         {
             appointment = unitofwork.AppointmentR.Get(a => a.Id == id);
+
             if (appointment == null)
             {
                 return NotFound();
@@ -188,7 +231,9 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             if (!User.IsInRole(AppRoles.Admin))
             {
                 var patientId = User.GetPatientId();
-                if (patientId == null || appointment.PatientId != patientId.Value)
+
+                if (patientId == null ||
+                    appointment.PatientId != patientId.Value)
                 {
                     return Forbid();
                 }
@@ -197,19 +242,52 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             return null;
         }
 
+        // SC-INP-E01: Build the dedicated form model and
+        // populate dropdowns on the server.
+        private AppointmentFormVM BuildAppointmentFormVM(
+            AdminAppointmentInputVM input)
+        {
+            var doctors = unitofwork.DoctorR.GetAll()
+                .Select(d => new SelectListItem
+                {
+                    Text = d.Name,
+                    Value = d.Id.ToString()
+                });
+
+            var patients = User.IsInRole(AppRoles.Admin)
+                ? unitofwork.PatientR.GetAll()
+                    .Select(p => new SelectListItem
+                    {
+                        Text = p.Name,
+                        Value = p.Id.ToString()
+                    })
+                : Enumerable.Empty<SelectListItem>();
+
+            return new AppointmentFormVM
+            {
+                appointment = input,
+                doctorsSL = doctors,
+                patientsSL = patients
+            };
+        }
+
+        // Existing display model retained for the Delete GET view.
         private AppointmentVM BuildAppointmentVM(Appointment appointment)
         {
-            var doctors = unitofwork.DoctorR.GetAll().Select(d => new SelectListItem
-            {
-                Text = d.Name,
-                Value = d.Id.ToString()
-            });
-            var patients = User.IsInRole(AppRoles.Admin)
-                ? unitofwork.PatientR.GetAll().Select(p => new SelectListItem
+            var doctors = unitofwork.DoctorR.GetAll()
+                .Select(d => new SelectListItem
                 {
-                    Text = p.Name,
-                    Value = p.Id.ToString()
-                })
+                    Text = d.Name,
+                    Value = d.Id.ToString()
+                });
+
+            var patients = User.IsInRole(AppRoles.Admin)
+                ? unitofwork.PatientR.GetAll()
+                    .Select(p => new SelectListItem
+                    {
+                        Text = p.Name,
+                        Value = p.Id.ToString()
+                    })
                 : Enumerable.Empty<SelectListItem>();
 
             return new AppointmentVM
@@ -221,6 +299,7 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
         }
 
         #region APICALLS
+
         [HttpGet]
         public IActionResult GetAll()
         {
@@ -229,7 +308,9 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
                 return Forbid();
             }
 
-            // SC-B02: project to minimal fields so Patient PII (Phone, Address, BloodGroup, EmergencyContact) is never exposed (TH-B03, R-AUTHZ-08).
+            // SC-B02: project to minimal fields so Patient PII
+            // (Phone, Address, BloodGroup, EmergencyContact) is
+            // never exposed (TH-B03, R-AUTHZ-08).
             var projected = appointments.Select(a => new
             {
                 id = a.Id,
@@ -244,10 +325,14 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             return Json(new { data = projected });
         }
 
-        // SC-B02: restrict hospital-wide appointment listings to Admin; scope patients to their own PatientId.
-        private bool TryGetScopedAppointments(out IEnumerable<Appointment> appointments)
+        // SC-B02: restrict hospital-wide appointment listings
+        // to Admin; scope patients to their own PatientId.
+        private bool TryGetScopedAppointments(
+            out IEnumerable<Appointment> appointments)
         {
-            var all = unitofwork.AppointmentR.GetAll(includeProperties: "Doctor,Patient");
+            var all = unitofwork.AppointmentR.GetAll(
+                includeProperties: "Doctor,Patient");
+
             if (User.IsInRole(AppRoles.Admin))
             {
                 appointments = all;
@@ -255,21 +340,20 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
             }
 
             var patientId = User.GetPatientId();
+
             if (patientId == null)
             {
                 appointments = Enumerable.Empty<Appointment>();
                 return false;
             }
 
-            appointments = all.Where(a => a.PatientId == patientId.Value).ToList();
+            appointments = all
+                .Where(a => a.PatientId == patientId.Value)
+                .ToList();
+
             return true;
         }
 
         #endregion
-
-
-
     }
 }
-
-

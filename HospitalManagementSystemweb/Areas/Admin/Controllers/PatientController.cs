@@ -3,6 +3,7 @@ using HospitalManagementSystemweb.Models;
 using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Models.Models.ViewModel.Input;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 {
@@ -12,6 +13,7 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
     public class PatientController : Controller
     {
         private readonly IUnitofwork unitofwork;
+
         public PatientController(IUnitofwork _unitofwork)
         {
             unitofwork = _unitofwork;
@@ -26,57 +28,109 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 
         public IActionResult Create()
         {
-            return View();
+            return View(new PatientInputVM());
         }
+
+        // SC-INP-E01: Bind only to a dedicated input ViewModel.
         [HttpPost]
-        public IActionResult Create([Bind("Name,Age,Gender,Phone,Address,BloodGroup,EmergencyContact")] Patient patient)
+        public IActionResult Create(PatientInputVM vm)
         {
             if (ModelState.IsValid)
             {
+                var patient = new Patient
+                {
+                    Name = vm.Name,
+                    Age = vm.Age,
+                    Gender = vm.Gender,
+                    Phone = vm.Phone,
+                    Address = vm.Address,
+                    BloodGroup = vm.BloodGroup,
+                    EmergencyContact = vm.EmergencyContact
+                };
+
                 unitofwork.PatientR.Add(patient);
                 unitofwork.Save();
+
                 TempData["success"] = " Added Successfully";
                 return RedirectToAction("Index");
             }
-            return View();
+
+            return View(vm);
         }
+
         //Edit
         public IActionResult Edit(int id)
         {
             var patient = unitofwork.PatientR.Get(p => p.Id == id);
+
             if (patient != null)
             {
-                return View(patient);
+                var vm = new PatientInputVM
+                {
+                    Id = patient.Id,
+                    Name = patient.Name,
+                    Age = patient.Age,
+                    Gender = patient.Gender,
+                    Phone = patient.Phone,
+                    Address = patient.Address,
+                    BloodGroup = patient.BloodGroup,
+                    EmergencyContact = patient.EmergencyContact
+                };
+
+                return View(vm);
             }
+
             return NotFound();
         }
+
+        // SC-INP-E01: Load the existing entity and map only permitted fields.
         [HttpPost]
-        public IActionResult Edit([Bind("Id,Name,Age,Gender,Phone,Address,BloodGroup,EmergencyContact")] Patient patient)
+        public IActionResult Edit(PatientInputVM vm)
         {
             if (ModelState.IsValid)
             {
-                unitofwork.PatientR.Update(patient);
+                var patient = unitofwork.PatientR.Get(p => p.Id == vm.Id);
+
+                if (patient == null)
+                {
+                    return NotFound();
+                }
+
+                patient.Name = vm.Name;
+                patient.Age = vm.Age;
+                patient.Gender = vm.Gender;
+                patient.Phone = vm.Phone;
+                patient.Address = vm.Address;
+                patient.BloodGroup = vm.BloodGroup;
+                patient.EmergencyContact = vm.EmergencyContact;
+
                 unitofwork.Save();
+
                 TempData["update"] = " Updated Successfullly ";
                 return RedirectToAction("Index");
             }
-            return View();
 
+            return View(vm);
         }
+
         //Delete
         public IActionResult Delete(int id)
         {
             var patient = unitofwork.PatientR.Get(p => p.Id == id);
+
             if (patient != null)
             {
                 return View(patient);
             }
+
             return NotFound();
         }
+
         [HttpPost, ActionName("Delete")]
         public IActionResult DeleteConfirmed(int id)
         {
             var patient = unitofwork.PatientR.Get(p => p.Id == id);
+
             if (patient == null)
             {
                 return NotFound();
@@ -84,11 +138,13 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
 
             unitofwork.PatientR.remove(patient);
             unitofwork.Save();
+
             TempData["delete"] = " Deleted Successfully";
             return RedirectToAction("Index");
         }
 
         #region APICALLS
+
         [HttpGet]
         public IActionResult GetAll()
         {
@@ -104,9 +160,10 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
                 emergencyContact = p.EmergencyContact,
                 address = p.Address
             });
+
             return Json(new { data = patients });
         }
-        #endregion
 
+        #endregion
     }
 }
