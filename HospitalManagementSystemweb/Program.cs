@@ -1,9 +1,11 @@
+
 using Dataaccess.Repository.UnitofWork;
 using Dataaccess.Security;
 using HospitalManagementSystemweb.Dataaccess.Data;
 using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
 
@@ -18,6 +20,9 @@ builder.Services.AddControllersWithViews(options =>
     options.Filters.Add<RequirePasswordChangeFilter>();
     // SC-A03: ...then staff (Admin, Doctor, Receptionist) must enable authenticator two-factor sign-in.
     options.Filters.Add<RequireAdminTwoFactorFilter>();
+
+    // SC-INP-E04: Global CSRF protection for unsafe HTTP methods.
+    options.Filters.Add<AutoValidateAntiforgeryTokenAttribute>();
 });
 
 // SC-C01: AES-256-GCM provider — key from user-secrets / env (SC-C04), never from committed appsettings.
