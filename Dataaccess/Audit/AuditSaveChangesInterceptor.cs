@@ -2,8 +2,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Storage;
 using Models.Models;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using System.Security.Claims;
 using System.Text.Json;
 
@@ -27,6 +29,7 @@ namespace Dataaccess.Audit
         };
 
         private readonly IHttpContextAccessor _httpContextAccessor;
+        private readonly ConditionalWeakTable<DbContext, PendingAuditState> _pendingStates = new();
 
         public AuditSaveChangesInterceptor(IHttpContextAccessor httpContextAccessor)
         {
@@ -39,29 +42,88 @@ namespace Dataaccess.Audit
         {
             if (eventData.Context is not null)
             {
-                RecordImmediateAudits(eventData.Context);
+                PrepareAuditEntries(eventData.Context, async: false, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
             }
 
             return base.SavingChanges(eventData, result);
         }
 
-        public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        public override async ValueTask<InterceptionResult<int>> SavingChangesAsync(
             DbContextEventData eventData,
             InterceptionResult<int> result,
             CancellationToken cancellationToken = default)
         {
             if (eventData.Context is not null)
             {
-                RecordImmediateAudits(eventData.Context);
+                await PrepareAuditEntries(eventData.Context, async: true, cancellationToken);
             }
 
-            return base.SavingChangesAsync(eventData, result, cancellationToken);
+            return await base.SavingChangesAsync(eventData, result, cancellationToken);
         }
 
-        private void RecordImmediateAudits(DbContext context)
+        public override int SavedChanges(SaveChangesCompletedEventData eventData, int result)
         {
+            if (eventData.Context is not null)
+            {
+                PersistPendingCreateAudits(eventData.Context, async: false, CancellationToken.None)
+                    .GetAwaiter()
+                    .GetResult();
+            }
+
+            return base.SavedChanges(eventData, result);
+        }
+
+        public override async ValueTask<int> SavedChangesAsync(
+            SaveChangesCompletedEventData eventData,
+            int result,
+            CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context is not null)
+            {
+                await PersistPendingCreateAudits(eventData.Context, async: true, cancellationToken);
+            }
+
+            return await base.SavedChangesAsync(eventData, result, cancellationToken);
+        }
+
+        public override void SaveChangesFailed(DbContextErrorEventData eventData)
+        {
+            if (eventData.Context is not null)
+            {
+                RollbackOwnedTransactionOnFailure(eventData.Context, async: false)
+                    .GetAwaiter()
+                    .GetResult();
+            }
+
+            base.SaveChangesFailed(eventData);
+        }
+
+        public override async Task SaveChangesFailedAsync(
+            DbContextErrorEventData eventData,
+            CancellationToken cancellationToken = default)
+        {
+            if (eventData.Context is not null)
+            {
+                await RollbackOwnedTransactionOnFailure(eventData.Context, async: true);
+            }
+
+            await base.SaveChangesFailedAsync(eventData, cancellationToken);
+        }
+
+        private async Task PrepareAuditEntries(
+            DbContext context,
+            bool async,
+            CancellationToken cancellationToken)
+        {
+            if (_pendingStates.TryGetValue(context, out var existingState) && existingState.IsSavingAudit)
+            {
+                return;
+            }
+
             var entries = context.ChangeTracker.Entries<Appointment>()
-                .Where(e => e.State is EntityState.Modified or EntityState.Deleted)
+                .Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
                 .ToList();
 
             if (entries.Count == 0)
@@ -69,27 +131,215 @@ namespace Dataaccess.Audit
                 return;
             }
 
-            var (userId, userName, ipAddress, timestampUtc) = CaptureActorContext();
+            var actor = CaptureActorContext();
+            var pendingCreates = new List<PendingCreateEntry>();
 
             foreach (var entry in entries)
             {
-                var auditLog = entry.State == EntityState.Deleted
-                    ? BuildDeleteAudit(entry, userId, userName, ipAddress, timestampUtc)
-                    : BuildUpdateAudit(entry, userId, userName, ipAddress, timestampUtc);
-
-                if (auditLog is not null)
+                switch (entry.State)
                 {
-                    context.Set<AuditLog>().Add(auditLog);
+                    case EntityState.Modified:
+                    {
+                        var auditLog = BuildUpdateAudit(entry, actor);
+                        if (auditLog is not null)
+                        {
+                            context.Set<AuditLog>().Add(auditLog);
+                        }
+                        break;
+                    }
+                    case EntityState.Deleted:
+                        context.Set<AuditLog>().Add(BuildDeleteAudit(entry, actor));
+                        break;
+                    case EntityState.Added:
+                        pendingCreates.Add(new PendingCreateEntry(entry, actor));
+                        break;
                 }
             }
+
+            if (pendingCreates.Count == 0)
+            {
+                return;
+            }
+
+            var state = _pendingStates.GetOrCreateValue(context);
+            state.PendingCreates.AddRange(pendingCreates);
+
+            // SC-D05: Added appointments do not have their database-generated Id until after
+            // SaveChanges executes, so wrap both the Appointment INSERT and the deferred AuditLog
+            // INSERT in one explicit transaction when no ambient transaction already exists.
+            if (context.Database.CurrentTransaction is null && state.OwnedTransaction is null)
+            {
+                state.OwnedTransaction = async
+                    ? await context.Database.BeginTransactionAsync(cancellationToken)
+                    : context.Database.BeginTransaction();
+            }
+        }
+
+        private async Task PersistPendingCreateAudits(
+            DbContext context,
+            bool async,
+            CancellationToken cancellationToken)
+        {
+            if (!_pendingStates.TryGetValue(context, out var state)
+                || state.IsSavingAudit
+                || state.PendingCreates.Count == 0)
+            {
+                return;
+            }
+
+            try
+            {
+                state.IsSavingAudit = true;
+
+                foreach (var pending in state.PendingCreates)
+                {
+                    context.Set<AuditLog>().Add(BuildCreateAudit(pending.Entry, pending.Actor));
+                }
+
+                if (async)
+                {
+                    await context.SaveChangesAsync(cancellationToken);
+                }
+                else
+                {
+                    context.SaveChanges();
+                }
+
+                if (state.OwnedTransaction is not null)
+                {
+                    if (async)
+                    {
+                        await state.OwnedTransaction.CommitAsync(cancellationToken);
+                    }
+                    else
+                    {
+                        state.OwnedTransaction.Commit();
+                    }
+                }
+            }
+            catch
+            {
+                if (state.OwnedTransaction is not null)
+                {
+                    try
+                    {
+                        if (async)
+                        {
+                            await state.OwnedTransaction.RollbackAsync(CancellationToken.None);
+                        }
+                        else
+                        {
+                            state.OwnedTransaction.Rollback();
+                        }
+                    }
+                    catch
+                    {
+                        // Preserve original exception when rollback fails.
+                    }
+                }
+
+                throw;
+            }
+            finally
+            {
+                state.IsSavingAudit = false;
+                state.PendingCreates.Clear();
+
+                if (state.OwnedTransaction is not null)
+                {
+                    if (async)
+                    {
+                        await state.OwnedTransaction.DisposeAsync();
+                    }
+                    else
+                    {
+                        state.OwnedTransaction.Dispose();
+                    }
+
+                    state.OwnedTransaction = null;
+                }
+
+                _pendingStates.Remove(context);
+            }
+        }
+
+        private async Task RollbackOwnedTransactionOnFailure(DbContext context, bool async)
+        {
+            if (!_pendingStates.TryGetValue(context, out var state) || state.IsSavingAudit)
+            {
+                return;
+            }
+
+            try
+            {
+                if (state.OwnedTransaction is not null)
+                {
+                    try
+                    {
+                        if (async)
+                        {
+                            await state.OwnedTransaction.RollbackAsync(CancellationToken.None);
+                        }
+                        else
+                        {
+                            state.OwnedTransaction.Rollback();
+                        }
+                    }
+                    catch
+                    {
+                        // Preserve original SaveChanges exception.
+                    }
+                }
+            }
+            finally
+            {
+                state.PendingCreates.Clear();
+
+                if (state.OwnedTransaction is not null)
+                {
+                    if (async)
+                    {
+                        await state.OwnedTransaction.DisposeAsync();
+                    }
+                    else
+                    {
+                        state.OwnedTransaction.Dispose();
+                    }
+
+                    state.OwnedTransaction = null;
+                }
+
+                _pendingStates.Remove(context);
+            }
+        }
+
+        private static AuditLog BuildCreateAudit(
+            EntityEntry<Appointment> entry,
+            ActorContext actor)
+        {
+            var newValues = new Dictionary<string, object?>(StringComparer.Ordinal);
+            foreach (var propertyName in AppointmentAuditWhitelist)
+            {
+                newValues[propertyName] = entry.CurrentValues[propertyName];
+            }
+
+            return new AuditLog
+            {
+                UserId = actor.UserId,
+                UserName = actor.UserName,
+                Action = "Create",
+                EntityType = nameof(Appointment),
+                EntityId = entry.Entity.Id.ToString(CultureInfo.InvariantCulture),
+                OldValues = null,
+                NewValues = JsonSerializer.Serialize(newValues),
+                IpAddress = actor.IpAddress,
+                TimestampUtc = actor.TimestampUtc
+            };
         }
 
         private static AuditLog? BuildUpdateAudit(
             EntityEntry<Appointment> entry,
-            string userId,
-            string userName,
-            string? ipAddress,
-            DateTime timestampUtc)
+            ActorContext actor)
         {
             var oldValues = new Dictionary<string, object?>(StringComparer.Ordinal);
             var newValues = new Dictionary<string, object?>(StringComparer.Ordinal);
@@ -115,24 +365,21 @@ namespace Dataaccess.Audit
 
             return new AuditLog
             {
-                UserId = userId,
-                UserName = userName,
+                UserId = actor.UserId,
+                UserName = actor.UserName,
                 Action = "Update",
                 EntityType = nameof(Appointment),
                 EntityId = entry.Entity.Id.ToString(CultureInfo.InvariantCulture),
                 OldValues = JsonSerializer.Serialize(oldValues),
                 NewValues = JsonSerializer.Serialize(newValues),
-                IpAddress = ipAddress,
-                TimestampUtc = timestampUtc
+                IpAddress = actor.IpAddress,
+                TimestampUtc = actor.TimestampUtc
             };
         }
 
         private static AuditLog BuildDeleteAudit(
             EntityEntry<Appointment> entry,
-            string userId,
-            string userName,
-            string? ipAddress,
-            DateTime timestampUtc)
+            ActorContext actor)
         {
             var oldValues = new Dictionary<string, object?>(StringComparer.Ordinal);
             foreach (var propertyName in AppointmentAuditWhitelist)
@@ -142,19 +389,19 @@ namespace Dataaccess.Audit
 
             return new AuditLog
             {
-                UserId = userId,
-                UserName = userName,
+                UserId = actor.UserId,
+                UserName = actor.UserName,
                 Action = "Delete",
                 EntityType = nameof(Appointment),
                 EntityId = entry.Entity.Id.ToString(CultureInfo.InvariantCulture),
                 OldValues = JsonSerializer.Serialize(oldValues),
                 NewValues = null,
-                IpAddress = ipAddress,
-                TimestampUtc = timestampUtc
+                IpAddress = actor.IpAddress,
+                TimestampUtc = actor.TimestampUtc
             };
         }
 
-        private (string UserId, string UserName, string? IpAddress, DateTime TimestampUtc) CaptureActorContext()
+        private ActorContext CaptureActorContext()
         {
             var httpContext = _httpContextAccessor.HttpContext;
             var user = httpContext?.User;
@@ -197,7 +444,24 @@ namespace Dataaccess.Audit
                 ipAddress = remoteIp.ToString();
             }
 
-            return (userId, userName, ipAddress, DateTime.UtcNow);
+            return new ActorContext(userId, userName, ipAddress, DateTime.UtcNow);
+        }
+
+        private sealed record ActorContext(
+            string UserId,
+            string UserName,
+            string? IpAddress,
+            DateTime TimestampUtc);
+
+        private sealed record PendingCreateEntry(
+            EntityEntry<Appointment> Entry,
+            ActorContext Actor);
+
+        private sealed class PendingAuditState
+        {
+            public bool IsSavingAudit { get; set; }
+            public IDbContextTransaction? OwnedTransaction { get; set; }
+            public List<PendingCreateEntry> PendingCreates { get; } = new();
         }
     }
 }
