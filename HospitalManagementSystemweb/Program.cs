@@ -1,4 +1,5 @@
 
+using Dataaccess.Audit;
 using Dataaccess.Repository.UnitofWork;
 using Dataaccess.Security;
 using HospitalManagementSystemweb.Dataaccess.Data;
@@ -38,7 +39,10 @@ builder.Services.AddSingleton<IAesEncryptionProvider>(sp =>
 var sqlConnection = builder.Configuration.GetConnectionString("DefaultConnection");
 var sqlTlsWarning = SqlConnectionSecurity.EnsureCompliant(sqlConnection, builder.Environment);
 
-builder.Services.AddDbContext<MyCmsDbContext>(options => options.UseSqlServer(sqlConnection));
+// SC-D01..D05: audit logging
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<AuditSaveChangesInterceptor>();
+builder.Services.AddDbContext<MyCmsDbContext>((sp, options) => options.UseSqlServer(sqlConnection).AddInterceptors(sp.GetRequiredService<AuditSaveChangesInterceptor>()));
 
 // SC-A01: ASP.NET Core Identity with cookie authentication.
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>

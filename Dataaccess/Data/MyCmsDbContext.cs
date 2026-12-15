@@ -23,6 +23,7 @@ namespace HospitalManagementSystemweb.Dataaccess.Data
         public DbSet<Patient> patients { get; set; }
         public DbSet<Appointment> appointments { get; set; }
         public DbSet<Department> departments { get; set; }
+        public DbSet<AuditLog> auditLogs { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -57,6 +58,24 @@ namespace HospitalManagementSystemweb.Dataaccess.Data
                       .WithMany()
                       .HasForeignKey(u => u.PatientId)
                       .OnDelete(DeleteBehavior.SetNull);
+            });
+
+            // SC-D01..D05: AuditLogs table configuration.
+            modelBuilder.Entity<AuditLog>(entity =>
+            {
+                entity.ToTable("AuditLogs");
+                entity.HasKey(a => a.Id);
+                entity.Property(a => a.UserId).IsRequired().HasMaxLength(450);
+                entity.Property(a => a.UserName).IsRequired().HasMaxLength(256);
+                entity.Property(a => a.Action).IsRequired().HasMaxLength(32);
+                entity.Property(a => a.EntityType).IsRequired().HasMaxLength(128);
+                entity.Property(a => a.EntityId).IsRequired().HasMaxLength(128);
+                entity.Property(a => a.OldValues).HasColumnType("nvarchar(max)");
+                entity.Property(a => a.NewValues).HasColumnType("nvarchar(max)");
+                entity.Property(a => a.IpAddress).HasMaxLength(64);
+                entity.Property(a => a.TimestampUtc).IsRequired();
+                entity.HasIndex(a => new { a.EntityType, a.EntityId });
+                entity.HasIndex(a => a.TimestampUtc);
             });
         }
     }
