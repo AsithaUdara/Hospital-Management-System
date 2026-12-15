@@ -117,6 +117,8 @@ namespace Dataaccess.Audit
             bool async,
             CancellationToken cancellationToken)
         {
+            EnforceAppendOnlyAuditLogs(context);
+
             if (_pendingStates.TryGetValue(context, out var existingState) && existingState.IsSavingAudit)
             {
                 return;
@@ -310,6 +312,17 @@ namespace Dataaccess.Audit
                 }
 
                 _pendingStates.Remove(context);
+            }
+        }
+
+        private static void EnforceAppendOnlyAuditLogs(DbContext context)
+        {
+            foreach (var auditEntry in context.ChangeTracker.Entries<AuditLog>())
+            {
+                if (auditEntry.State is EntityState.Modified or EntityState.Deleted)
+                {
+                    throw new InvalidOperationException("Audit records are append-only.");
+                }
             }
         }
 
