@@ -1,9 +1,12 @@
-
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Rendering;
+
+// MEMBER F - SC-F05: Required for endpoint-level rate limiting.
+using Microsoft.AspNetCore.RateLimiting;
+
 using Models.Models;
 using Models.Models.ViewModel;
 using Models.Models.ViewModel.Input;
@@ -53,6 +56,12 @@ namespace HospitalManagementSystemweb.Areas.User.Controllers
 
         // SC-INP-E01: Bind to a dedicated input ViewModel.
         [HttpPost]
+
+        // MEMBER F - SC-F05:
+        // Apply the AppointmentBooking rate-limiting policy to booking submissions.
+        // The policy is configured in Program.cs:
+        // 5 requests per minute per client IP using a token bucket.
+        [EnableRateLimiting("AppointmentBooking")]
         public IActionResult Book(AppointmentFormVM vm)
         {
             var input = vm.appointment;
