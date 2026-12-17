@@ -7,8 +7,10 @@ using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 
 
 var builder = WebApplication.CreateBuilder(args);
@@ -24,6 +26,73 @@ builder.Services.AddControllersWithViews(options =>
 
     // SC-INP-E04: Global CSRF protection for unsafe HTTP methods.
     options.Filters.Add<AutoValidateAntiforgeryTokenAttribute>();
+});
+
+// SC-F01 and SC-F05: Rate limiting policies for Member F.
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    // SC-F02 and SC-F03: Return HTTP 429 with Retry-After
+    // and log rejected requests without sensitive information.
+    options.OnRejected = (context, cancellationToken) =>
+    {
+        var response = context.HttpContext.Response;
+
+        response.StatusCode = StatusCodes.Status429TooManyRequests;
+
+        var retryAfterSeconds = 60;
+
+        if (context.Lease.TryGetMetadata(
+            MetadataName.RetryAfter, out var retryAfter))
+        {
+            retryAfterSeconds = Math.Max(
+                1, (int)Math.Ceiling(retryAfter.TotalSeconds));
+        }
+
+        response.Headers["Retry-After"] = retryAfterSeconds.ToString();
+
+        var logger = context.HttpContext.RequestServices
+            .GetRequiredService<ILoggerFactory>()
+            .CreateLogger("RateLimiting");
+
+        logger.LogWarning(
+            "Rate limit exceeded for {Method} {Path}. Request rejected with HTTP 429.",
+            context.HttpContext.Request.Method,
+            context.HttpContext.Request.Path);
+
+        return ValueTask.CompletedTask;
+    };
+
+    // SC-F01: Sliding Window rate limit for patient retrieval.
+    // Maximum 30 requests per client IP per minute.
+    options.AddPolicy("PatientGetAll", httpContext =>
+        RateLimitPartition.GetSlidingWindowLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new SlidingWindowRateLimiterOptions
+            {
+                PermitLimit = 30,
+                Window = TimeSpan.FromMinutes(1),
+                SegmentsPerWindow = 6,
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
+
+    // SC-F05: Token Bucket rate limit for appointment booking.
+    // Maximum 5 requests per client IP per minute.
+    options.AddPolicy("AppointmentBooking", httpContext =>
+        RateLimitPartition.GetTokenBucketLimiter(
+            partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+            factory: _ => new TokenBucketRateLimiterOptions
+            {
+                TokenLimit = 5,
+                TokensPerPeriod = 5,
+                ReplenishmentPeriod = TimeSpan.FromMinutes(1),
+                QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                QueueLimit = 0,
+                AutoReplenishment = true
+            }));
 });
 
 // SC-C01: AES-256-GCM provider — key from user-secrets / env (SC-C04), never from committed appsettings.
@@ -171,6 +240,9 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
+
+// SC-F01, SC-F02, SC-F03 and SC-F05: Apply endpoint rate limiting.
+app.UseRateLimiter();
 
 app.UseAuthentication();
 app.UseAuthorization();

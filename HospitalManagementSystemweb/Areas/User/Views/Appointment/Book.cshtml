@@ -8,6 +8,7 @@
 
 
 <form method="post">
+    @Html.AntiForgeryToken()
 
     <div class="row">
         <label class="form-label mt-4 text-primary" style="font-weight:600" asp-for="appointment.Date"></label>

@@ -1,9 +1,12 @@
-
 using Dataaccess.Repository.UnitofWork;
 using HospitalManagementSystemweb.Models;
 using HospitalManagementSystemweb.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+
+// MEMBER F - SC-F01: Required for endpoint-level rate limiting.
+using Microsoft.AspNetCore.RateLimiting;
+
 using Models.Models.ViewModel.Input;
 
 namespace HospitalManagementSystemweb.Areas.Admin.Controllers
@@ -159,6 +162,12 @@ namespace HospitalManagementSystemweb.Areas.Admin.Controllers
         #region APICALLS
 
         [HttpGet]
+
+        // MEMBER F - SC-F01:
+        // Apply the PatientGetAll rate-limiting policy to this endpoint.
+        // The policy is configured in Program.cs:
+        // 30 requests per minute per client IP using a sliding window.
+        [EnableRateLimiting("PatientGetAll")]
         public IActionResult GetAll()
         {
             // SC-B02: project explicitly to the Admin DataTable fields instead of serializing raw EF entities (R-AUTHZ-05, TH-B02).
