@@ -10,6 +10,7 @@ Do this once so `.github/workflows/sonarcloud.yml` can upload analysis.
    - Organization: `asithaudara`
    - Project key: `AsithaUdara_Hospital-Management-System`
 4. Choose **GitHub Actions** as the analysis method when prompted.
+5. On **Analysis method**, turn **Automatic analysis Off**. CI and AutoScan cannot run together.
 
 ## 2. Analysis token
 
