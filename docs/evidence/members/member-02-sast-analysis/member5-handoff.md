@@ -48,6 +48,7 @@ None.
 
 ## Notes for the action plan
 
-- The Quality Gate shows Passed only because no conditions were evaluated on the first analysis. Do not cite it as evidence of quality. See `sonar-how-we-scanned.md`.
+- The local Quality Gate (Sonar way) shows Passed only because no conditions were evaluated on the first analysis. Do not cite that one as evidence of quality. See `../member-01-sonarqube-pipeline/sonar-how-we-scanned.md`.
+- You can cite the CI gate: the GitHub Actions pipeline's SIMS Security Gate checks the whole codebase and passed with both conditions evaluated (0 vulnerabilities, Security Rating A), on the same 50 issues. It says nothing about reliability or maintainability. Evidence: `../member-01-sonarqube-pipeline/ci-run-50339007979/`.
 - Do not mark any Threat Dragon threat as Mitigated based on this scan alone.
 - First-pass IDs from the abandoned SonarCloud run are listed in the last column of `sonar-review.csv` where they map cleanly. Use the new SQ IDs from now on.

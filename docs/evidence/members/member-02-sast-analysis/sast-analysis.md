@@ -25,6 +25,7 @@ Only Member 1's export was used. No findings were added beyond it.
 | Ratings | Security A, Reliability E, Maintainability A |
 | Coverage / duplication | 0.0% (no tests) / 2.0% |
 | Quality Gate (Sonar way) | Passed with no conditions evaluated: first analysis, all gate conditions apply to new code only |
+| Quality Gate (CI, SIMS Security Gate) | Passed with 2 conditions evaluated (0 vulnerabilities, Security A) in GitHub Actions run 50339007979 on `dev` (`47e9eee`); same 50 issues. See `../member-01-sonarqube-pipeline/ci-run-50339007979/` |
 
 ## 3. Method
 
@@ -89,4 +90,4 @@ The first pass (SonarCloud run, 46 Confirmed / 2 False Positive / 2 Needs Review
 
 ## 8. Limitations
 
-SAST does not cover runtime behaviour, server configuration or secrets held outside the repository; those are covered by the ZAP (DAST) work. There is no code coverage because the solution has no tests. The Quality Gate result is not evidence of quality (section 2).
+SAST does not cover runtime behaviour, server configuration or secrets held outside the repository; those are covered by the ZAP (DAST) work. There is no code coverage because the solution has no tests. The local Quality Gate result is not evidence of quality; the CI security gate is, for security only (section 2).
