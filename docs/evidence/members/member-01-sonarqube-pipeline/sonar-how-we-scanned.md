@@ -37,7 +37,19 @@ The scan is the committed script `scan.ps1` in this folder (`docs/evidence/membe
 
 The token is a SonarQube project token held only in the `SONAR_TOKEN` environment variable of the shell that runs the scan. It is never written to a file or committed.
 
-Why a script and not GitHub Actions: GitHub-hosted runners cannot reach a SonarQube server on `localhost`. A self-hosted runner on a personal PC was rejected because, on a public repository, a pull request from a fork could run code on that PC. The script is the repeatable pipeline step; any team member with the server running can reproduce the scan with `.\docs\evidence\members\member-01-sonarqube-pipeline\scan.ps1` from the repository root.
+Any team member with the local server running can reproduce the scan with `.\docs\evidence\members\member-01-sonarqube-pipeline\scan.ps1` from the repository root.
+
+## CI/CD pipeline (GitHub Actions)
+
+GitHub-hosted runners cannot reach a SonarQube server on `localhost`. A self-hosted runner on a personal PC was rejected because, on a public repository, a pull request from a fork could run code on that PC. Instead, the workflow `.github/workflows/sonarqube-sast.yml` (added in PR #7) starts its own temporary SonarQube Community Build server in Docker on the GitHub runner. It runs on every push and pull request to `dev`:
+
+1. Starts SonarQube 26.12 Community Build and waits for status `UP`.
+2. Sets a one-time admin password and analysis token for the job (masked in the log, discarded with the container). No secret is stored in GitHub.
+3. Creates and applies the **SIMS Security Gate**, which checks the whole codebase: it fails if vulnerabilities > 0 or the Security Rating is worse than A. (Sonar way checks new code only, and a fresh server never has new code.)
+4. Runs the same begin, restore, build (Release), end steps and exclusions as `scan.ps1`, with SonarScanner for .NET 12.2.0.
+5. Waits for the Quality Gate, writes a summary on the run page, uploads the `sonarqube-sast-results` artifact (gate, metrics, issues, hotspots) and fails the build if the gate fails.
+
+First run on `dev` (commit `47e9eee`, run 50339007979): **Quality Gate OK, 2 conditions evaluated** (0 vulnerabilities, Security A). It found the same 50 issues as the local scan. Evidence is in `ci-run-50339007979/`.
 
 ## Results (from the SonarQube server, not edited)
 
@@ -56,6 +68,8 @@ Why a script and not GitHub Actions: GitHub-hosted runners cannot reach a SonarQ
 ### Quality Gate, stated honestly
 
 The server shows the Sonar way gate as Passed, but its condition list is empty. Sonar way only checks *new code*, and this was the project's first analysis, so there was no new code to check. The pass therefore says nothing about quality. It must not be presented as "Quality Gate OK".
+
+The CI pipeline above fixes this with its own gate, which checks the whole codebase; its first run on `dev` evaluated both conditions and passed.
 
 For comparison, the earlier SonarCloud attempt (now abandoned and deleted) reported the gate as **Failed**, because it treated 136 lines as new code and coverage on them was 0% (required 80%). Earlier evidence that described that run as "QG OK" was wrong.
 
