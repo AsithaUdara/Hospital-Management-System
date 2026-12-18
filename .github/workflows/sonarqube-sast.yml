@@ -1,0 +1,190 @@
+# Phase 3 SAST pipeline (Member 1): SonarQube analysis on every push and pull request.
+#
+# The job starts a temporary SonarQube Community Build server in Docker on the runner,
+# so no SonarQube server, SonarCloud account or stored token is needed. The admin
+# password and analysis token are generated inside the job, masked in the log and
+# thrown away with the container when the job ends.
+#
+# Results are kept as the "sonarqube-sast-results" artifact (quality gate, metrics,
+# issues) and summarised on the run page. The same scan can be run against the local
+# SonarQube server with docs/evidence/members/member-01-sonarqube-pipeline/scan.ps1.
+
+name: SonarQube SAST
+
+on:
+  push:
+    branches: [dev, 'ci/**']
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sonarqube-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sonarqube:
+    name: Build and SonarQube analysis
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SONAR_HOST_URL: http://localhost:9000
+      PROJECT_KEY: Hospital-Management-System
+      PROJECT_NAME: SIMS Hospital Management System
+      GATE_NAME: SIMS Security Gate
+      SCANNER_VERSION: 12.2.0
+      RESULTS_DIR: sonar-results
+
+    steps:
+      - name: Checkout (full history for blame data)
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Set up Java 21 (needed by the scanner)
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Set up .NET 8
+        uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: 8.0.x
+
+      - name: Start SonarQube Community Build
+        run: |
+          sudo sysctl -w vm.max_map_count=524288
+          docker run -d --name sonarqube -p 9000:9000 \
+            -e SONAR_ES_BOOTSTRAP_CHECKS_DISABLE=true \
+            sonarqube:community
+          for i in $(seq 1 60); do
+            status=$(curl -s "$SONAR_HOST_URL/api/system/status" | jq -r '.status // empty' || true)
+            echo "SonarQube status: ${status:-starting}"
+            [ "$status" = "UP" ] && break
+            sleep 5
+          done
+          [ "$status" = "UP" ] || { docker logs sonarqube | tail -50; exit 1; }
+          curl -s "$SONAR_HOST_URL/api/server/version"; echo
+
+      - name: Configure SonarQube (password, token, quality gate)
+        run: |
+          # One-time credentials for this job only; masked so they never appear in the log.
+          pass="Ci-$(openssl rand -hex 16)-Aa1!"
+          echo "::add-mask::$pass"
+          curl -sf -u admin:admin -X POST "$SONAR_HOST_URL/api/users/change_password" \
+            --data-urlencode "login=admin" --data-urlencode "previousPassword=admin" \
+            --data-urlencode "password=$pass"
+          token=$(curl -sf -u "admin:$pass" -X POST "$SONAR_HOST_URL/api/user_tokens/generate" \
+            --data-urlencode "name=ci-${GITHUB_RUN_ID}" | jq -r .token)
+          [ -n "$token" ] && [ "$token" != "null" ] || { echo "Token generation failed"; exit 1; }
+          echo "::add-mask::$token"
+          echo "SONAR_TOKEN=$token" >> "$GITHUB_ENV"
+
+          # A fresh server has no history, so the default gate (new-code conditions) would
+          # never evaluate anything. This gate checks the whole codebase instead.
+          api() { curl -sf -u "$token:" -X POST "$SONAR_HOST_URL/api/$1" "${@:2}"; }
+          api qualitygates/create --data-urlencode "name=$GATE_NAME" > /dev/null
+          api qualitygates/create_condition --data-urlencode "gateName=$GATE_NAME" \
+            -d metric=vulnerabilities -d op=GT -d error=0 > /dev/null
+          api qualitygates/create_condition --data-urlencode "gateName=$GATE_NAME" \
+            -d metric=security_rating -d op=GT -d error=1 > /dev/null
+          api qualitygates/set_as_default --data-urlencode "name=$GATE_NAME"
+          echo "Quality gate '$GATE_NAME': fail if vulnerabilities > 0 or Security Rating worse than A."
+
+      - name: Install SonarScanner for .NET
+        run: dotnet tool install --global dotnet-sonarscanner --version "$SCANNER_VERSION"
+
+      - name: Begin analysis
+        run: |
+          dotnet-sonarscanner begin \
+            /k:"$PROJECT_KEY" /n:"$PROJECT_NAME" /v:"$GITHUB_SHA" \
+            /d:sonar.host.url="$SONAR_HOST_URL" \
+            /d:sonar.token="$SONAR_TOKEN" \
+            /d:sonar.exclusions="**/wwwroot/lib/**,**/bin/**,**/obj/**,_tmp_*/**,.sonarqube/**" \
+            /d:sonar.scm.provider=git
+
+      - name: Restore and build (Release)
+        run: |
+          dotnet restore HospitalManagementSystemMVC.sln
+          dotnet build HospitalManagementSystemMVC.sln --no-restore --no-incremental -c Release
+
+      - name: End analysis (upload to SonarQube)
+        run: dotnet-sonarscanner end /d:sonar.token="$SONAR_TOKEN"
+
+      - name: Wait for the Quality Gate and export results
+        id: gate
+        run: |
+          mkdir -p "$RESULTS_DIR"
+          report=$(find .sonarqube -name report-task.txt | head -1)
+          echo "Report file: $report"
+          task_id=$(grep '^ceTaskId=' "$report" | cut -d= -f2 | tr -d '\r')
+          echo "Background task id: $task_id"
+          for i in $(seq 1 60); do
+            ce=$(curl -s -u "$SONAR_TOKEN:" "$SONAR_HOST_URL/api/ce/task?id=$task_id")
+            state=$(echo "$ce" | jq -r .task.status)
+            echo "Background task: $state"
+            case "$state" in SUCCESS) break ;; FAILED|CANCELED) exit 1 ;; esac
+            sleep 5
+          done
+          analysis_id=$(echo "$ce" | jq -r .task.analysisId)
+
+          # get <file> <api path>...: tries each path in turn (parameter names differ between
+          # SonarQube versions) and logs the HTTP code; returns non-zero only if all fail.
+          get() {
+            out="$RESULTS_DIR/$1"; shift
+            for path in "$@"; do
+              code=$(curl -s -o "$out" -w '%{http_code}' -u "$SONAR_TOKEN:" "$SONAR_HOST_URL/api/$path")
+              echo "GET /api/${path%%\?*} -> HTTP $code"
+              [ "$code" = "200" ] && return 0
+              cat "$out"; echo
+            done
+            return 1
+          }
+          get quality-gate.json "qualitygates/project_status?analysisId=$analysis_id" "qualitygates/project_status?projectKey=$PROJECT_KEY"
+          get measures.json "measures/component?component=$PROJECT_KEY&metricKeys=ncloc,bugs,vulnerabilities,code_smells,security_hotspots,reliability_rating,security_rating,sqale_rating,duplicated_lines_density" || echo '{"component":{"measures":[]}}' > "$RESULTS_DIR/measures.json"
+          get issues.json "issues/search?components=$PROJECT_KEY&ps=500" "issues/search?componentKeys=$PROJECT_KEY&ps=500" || echo '{"total":"n/a"}' > "$RESULTS_DIR/issues.json"
+          get hotspots.json "hotspots/search?project=$PROJECT_KEY&ps=500" "hotspots/search?projectKey=$PROJECT_KEY&ps=500" || true
+          get sonarqube-version.txt "server/version" || echo "unknown" > "$RESULTS_DIR/sonarqube-version.txt"
+
+          gate=$(jq -r .projectStatus.status "$RESULTS_DIR/quality-gate.json")
+          echo "status=$gate" >> "$GITHUB_OUTPUT"
+
+          m() { jq -r --arg k "$1" '.component.measures[] | select(.metric==$k) | .value' "$RESULTS_DIR/measures.json"; }
+          r() { case "$(m "$1")" in 1.0) echo A;; 2.0) echo B;; 3.0) echo C;; 4.0) echo D;; 5.0) echo E;; *) echo "-";; esac; }
+          {
+            echo "## SonarQube SAST result"
+            echo
+            echo "| Item | Value |"
+            echo "|---|---|"
+            echo "| Quality Gate ($GATE_NAME) | **$gate** |"
+            echo "| Commit | \`$GITHUB_SHA\` |"
+            echo "| SonarQube | $(cat "$RESULTS_DIR/sonarqube-version.txt") Community Build |"
+            echo "| Lines of code | $(m ncloc) |"
+            echo "| Bugs | $(m bugs) |"
+            echo "| Vulnerabilities | $(m vulnerabilities) |"
+            echo "| Security hotspots | $(m security_hotspots) |"
+            echo "| Code smells | $(m code_smells) |"
+            echo "| Security / Reliability / Maintainability rating | $(r security_rating) / $(r reliability_rating) / $(r sqale_rating) |"
+            echo "| Issues found | $(jq .total "$RESULTS_DIR/issues.json") |"
+            echo
+            echo "Gate conditions:"
+            jq -r '.projectStatus.conditions[] | "- \(.metricKey) \(.comparator) \(.errorThreshold): actual \(.actualValue) -> \(.status)"' "$RESULTS_DIR/quality-gate.json"
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload SonarQube results
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: sonarqube-sast-results
+          path: sonar-results/
+          if-no-files-found: warn
+
+      - name: Fail if the Quality Gate failed
+        if: steps.gate.outputs.status != 'OK'
+        run: |
+          echo "Quality Gate status: ${{ steps.gate.outputs.status }}"
+          exit 1
