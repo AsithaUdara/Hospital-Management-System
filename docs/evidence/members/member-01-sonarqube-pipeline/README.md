@@ -1,0 +1,21 @@
+# Member 1: SonarQube CI/CD pipeline and SAST scan
+
+Status: done (2026-12-18).
+
+Deliverable: Output 01, SonarQube CI/CD Pipeline Configuration & Execution Evidence.
+
+| File | What it is |
+|---|---|
+| [`scan.ps1`](scan.ps1) | Pipeline step: begin, restore, build, end |
+| [`sonar-how-we-scanned.md`](sonar-how-we-scanned.md) | How the scan was set up and run |
+| [`scan-run.txt`](scan-run.txt) | Run record: branch, commit, date, versions |
+| [`dotnet-build.txt`](dotnet-build.txt) | Build log from the scan |
+| [`sonar-issues.csv`](sonar-issues.csv) | Issue export, SQ-001 to SQ-050 (handed to Member 2) |
+| [`sq-dashboard.png`](sq-dashboard.png), [`sq-quality-gate.png`](sq-quality-gate.png) | Dashboard and quality gate screenshots |
+
+All Member 1 files are in this folder. To run the scan again, from the repository root:
+
+```powershell
+$env:SONAR_TOKEN = '<project token>'
+.\docs\evidence\members\member-01-sonarqube-pipeline\scan.ps1
+```

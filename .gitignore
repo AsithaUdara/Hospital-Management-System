@@ -68,4 +68,8 @@ keys/
 # Windows
 Thumbs.db
 Desktop.ini
-```
+
+# Local scan / scratch folders
+.sonar/
+.sonarqube/
+_tmp_*/

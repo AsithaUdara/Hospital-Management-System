@@ -1,0 +1,13 @@
+﻿SonarQube scan run record
+-------------------------
+Date (start)      : 2026-12-18 16:37:23 +05:30
+Git branch        : docs/secure-coding-scans
+Commit SHA        : 31b62c00141268330538485f9a8d57101e348725
+SonarQube server  : http://localhost:9000 (version 26.12.0.136340, Community Build)
+Project key       : Hospital-Management-System
+Scanner           : dotnet-sonarscanner 12.2.0
+.NET SDK          : 10.0.404
+Solution          : HospitalManagementSystemMVC.sln (Release build)
+Exclusions        : **/wwwroot/lib/**,**/bin/**,**/obj/**,_tmp_*/**,.sonarqube/**
+Coverage          : not collected (no test project in the solution)
+Quality Gate      : read the real status from the dashboard: http://localhost:9000/dashboard?id=Hospital-Management-System
