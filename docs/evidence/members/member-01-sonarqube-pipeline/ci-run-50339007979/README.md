@@ -29,3 +29,10 @@ The 50 issues are the same as the local scan in `../sonar-issues.csv` (SQ-001 to
 | `issues.json` | All 50 issues (SonarQube API format) |
 | `hotspots.json` | Security hotspots (none) |
 | `sonarqube-version.txt` | Server version |
+
+## Screenshots (GitHub run page, taken 2026-12-18)
+
+| File | Content |
+|---|---|
+| `ci-run-overview.png` | Run header (push to `dev`, commit `47e9eee`, Success, 2 m 13 s, 1 artifact), the job, and the start of the summary table |
+| `ci-run-summary.png` | The full "SonarQube SAST result" job summary: metrics table and both gate conditions (security_rating GT 1: actual 1, OK; vulnerabilities GT 0: actual 0, OK) |
