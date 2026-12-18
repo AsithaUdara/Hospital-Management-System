@@ -1,18 +1,33 @@
-# SAST analysis (Member 2) — handoff stub
+# SAST analysis (Member 2) — Output 03
 
-**Do not invent findings.** Fill this from Udara’s SonarCloud export under `docs/evidence/sonarqube/`.
+**Word deliverable:** [`Phase3-Output03-SAST-Code-Review.docx`](Phase3-Output03-SAST-Code-Review.docx)
 
-| Finding ID | Sonar key / rule | Severity | File & line | Summary | Review decision | Impact | Recommended remediation | Reviewer / date |
-|------------|------------------|----------|-------------|---------|-----------------|--------|-------------------------|-----------------|
-| SQ-001 | (see `sonar-issues.csv`) | | | | Confirmed / Likely / False Positive / Needs Review | | | |
+Review date: 2026-12-18 · Source: `docs/evidence/sonarqube/sonar-issues.csv` (SQ-001 … SQ-050)
 
-Udara Output 01 ready (2026-12-18):
+## Summary
 
-- Project: `AsithaUdara_Hospital-Management-System` (org `asithaudara`)
-- Export: `docs/evidence/sonarqube/sonar-issues.csv` — Finding IDs **SQ-001 … SQ-050**
-- Dashboard: `docs/evidence/sonarqube/sonar-dashboard.png`
-- Actions proof: `docs/evidence/sonarqube/sonar-actions-success.png` · run https://github.com/AsithaUdara/Hospital-Management-System/actions/runs/50269069848
-- Scan notes: `docs/evidence/sonarqube/sonar-how-we-scanned.md`
-- Quality Gate: OK · Bugs 3 · Vulnerabilities 0 · Code smells 47 · Hotspots 0
+| Decision | Count |
+|----------|------:|
+| Confirmed | 46 |
+| False Positive | 2 |
+| Needs Review | 2 |
+| **Total** | **50** |
 
-Member 2: classify only; do not delete issues or force-pass the gate.
+Sonar: vulnerabilities 0 · hotspots 0 · bugs (type) 3 · Quality Gate OK.
+
+## Priority for Member 5
+
+- **P1:** SQ-005–007, SQ-040–042  
+- **P2:** SQ-030, SQ-032–037  
+- **P3:** SQ-001–003, SQ-008–029  
+- **Defer/accept:** SQ-004, SQ-031 (FP); SQ-038–039 (Needs Review); SQ-043–050 (INFO)
+
+## FP / Needs Review notes
+
+| ID | Decision | Note |
+|----|----------|------|
+| SQ-004 | False Positive | Vendor `bootstats.css` |
+| SQ-031 | False Positive | EF migration scaffold name |
+| SQ-038 / SQ-039 | Needs Review | 2FA/recovery `autofocus` UX vs a11y |
+
+Full Decision / Impact / Remediation for all 50 IDs is in the Word document.
