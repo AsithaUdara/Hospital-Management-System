@@ -48,8 +48,9 @@ $evidence = $PSScriptRoot
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $buildLog = Join-Path $evidence 'dotnet-build.txt'
 
-# Third-party libraries, build output and local scratch projects are not our code.
-$exclusions = '**/wwwroot/lib/**,**/bin/**,**/obj/**,_tmp_*/**,.sonarqube/**'
+# Third-party libraries, the vendored Bootswatch theme (bootstats.css, SQ-004 false positive, RP-14),
+# build output and local scratch projects are not our code.
+$exclusions = '**/wwwroot/lib/**,**/wwwroot/css/bootstats.css,**/bin/**,**/obj/**,_tmp_*/**,.sonarqube/**'
 
 # --- Pipeline ---------------------------------------------------------------
 # Community Build analyses the main branch only, so no sonar.branch.name is passed.
