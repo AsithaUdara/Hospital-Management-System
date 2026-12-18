@@ -104,7 +104,7 @@ jobs:
             /k:"$PROJECT_KEY" /n:"$PROJECT_NAME" /v:"$GITHUB_SHA" \
             /d:sonar.host.url="$SONAR_HOST_URL" \
             /d:sonar.token="$SONAR_TOKEN" \
-            /d:sonar.exclusions="**/wwwroot/lib/**,**/bin/**,**/obj/**,_tmp_*/**,.sonarqube/**" \
+            /d:sonar.exclusions="**/wwwroot/lib/**,**/wwwroot/css/bootstats.css,**/bin/**,**/obj/**,_tmp_*/**,.sonarqube/**" \
             /d:sonar.scm.provider=git
 
       - name: Restore and build (Release)
