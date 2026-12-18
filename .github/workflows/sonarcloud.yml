@@ -61,12 +61,15 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
         shell: powershell
         run: |
+          # Free SonarCloud only retains main-branch analysis visibility.
+          # Force branch name to main (dev) so CI results appear on the dashboard.
           .\.sonar\scanner\dotnet-sonarscanner begin `
             /k:"AsithaUdara_Hospital-Management-System" `
             /o:"asithaudara" `
             /n:"SIMS Hospital Management System" `
             /d:sonar.token="${{ secrets.SONAR_TOKEN }}" `
             /d:sonar.host.url="https://sonarcloud.io" `
+            /d:sonar.branch.name="dev" `
             /d:sonar.exclusions="**/wwwroot/lib/**,**/bin/**,**/obj/**,**/_tmp_*/**"
 
       - name: Restore and build
