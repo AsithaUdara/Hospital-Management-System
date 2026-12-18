@@ -51,7 +51,7 @@ GitHub-hosted runners cannot reach a SonarQube server on `localhost`. A self-hos
 
 First run on `dev` (commit `47e9eee`, run 50339007979): **Quality Gate OK, 2 conditions evaluated** (0 vulnerabilities, Security A). It found the same 50 issues as the local scan. Evidence is in `ci-run-50339007979/`.
 
-Exclusion change (action plan RP-14): `**/wwwroot/css/bootstats.css`, the vendored Bootswatch theme, is now excluded in both the workflow and `scan.ps1`. Its only issue was SQ-004, reviewed as a false positive, and it was the only cause of the Reliability rating E. Scans from that change onward report 49 issues. SQ-001 to SQ-050 and the review in Member 2's folder still describe the 50-issue baseline scan.
+Exclusion change (action plan RP-14): `**/wwwroot/css/bootstats.css`, the vendored Bootswatch theme, is now excluded in both the workflow and `scan.ps1`. Its only issue was SQ-004, reviewed as a false positive, and it was the only cause of the Reliability rating E. Scans from that change onward report 49 issues. Confirmed by run 50348888576 on `dev` (commit `27d0e38`): 49 issues, Reliability C, 5,595 lines of code. Evidence is in `ci-run-50348888576/`. SQ-001 to SQ-050 and the review in Member 2's folder still describe the 50-issue baseline scan.
 
 ## Results (from the SonarQube server, not edited)
 

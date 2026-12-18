@@ -7,7 +7,8 @@ Deliverable: Output 01, SonarQube CI/CD Pipeline Configuration & Execution Evide
 | File | What it is |
 |---|---|
 | [`../../../../.github/workflows/sonarqube-sast.yml`](../../../../.github/workflows/sonarqube-sast.yml) | CI/CD pipeline: SonarQube scan and Quality Gate on every push and PR to `dev` |
-| [`ci-run-50339007979/`](ci-run-50339007979/) | First CI run on `dev`: Quality Gate OK, results artifact |
+| [`ci-run-50339007979/`](ci-run-50339007979/) | First CI run on `dev`: Quality Gate OK, 50 issues (baseline), results artifact and screenshots |
+| [`ci-run-50348888576/`](ci-run-50348888576/) | CI run after RP-14 (bootstats.css excluded): Quality Gate OK, 49 issues, Reliability C |
 | [`scan.ps1`](scan.ps1) | Local pipeline step: begin, restore, build, end |
 | [`sonar-how-we-scanned.md`](sonar-how-we-scanned.md) | How the scan was set up and run |
 | [`scan-run.txt`](scan-run.txt) | Run record: branch, commit, date, versions |
