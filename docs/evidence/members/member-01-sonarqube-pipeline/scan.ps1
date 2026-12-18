@@ -5,11 +5,11 @@
 .DESCRIPTION
   begin -> restore -> build -> end, for HospitalManagementSystemMVC.sln.
   The token is read from the SONAR_TOKEN environment variable and is never written to disk.
-  A run record (branch, commit, date, versions) and the build log go to docs/evidence/sonarqube/.
+  A run record (branch, commit, date, versions) and the build log are written next to this script (Member 1's evidence folder).
 
 .EXAMPLE
   $env:SONAR_TOKEN = '<project token from SonarQube>'   # set in your own terminal only
-  .\scan.ps1
+  .\docs\evidence\members\member-01-sonarqube-pipeline\scan.ps1   # from the repository root
 #>
 param(
     [string]$HostUrl    = 'http://localhost:9000',
@@ -18,7 +18,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-Set-Location -Path $PSScriptRoot
+# The script lives in docs/evidence/members/member-01-sonarqube-pipeline; build from the repository root.
+$repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..\..\..\..')).Path
+if (-not (Test-Path (Join-Path $repoRoot 'HospitalManagementSystemMVC.sln'))) { throw "Repository root not found at $repoRoot" }
+Set-Location -Path $repoRoot
 
 # --- Pre-checks -------------------------------------------------------------
 if ([string]::IsNullOrWhiteSpace($env:SONAR_TOKEN)) {
@@ -41,7 +44,7 @@ if ($dirty) { Write-Warning "Tracked files have uncommitted changes; the scan wi
 $branch  = (git rev-parse --abbrev-ref HEAD).Trim()
 $commit  = (git rev-parse HEAD).Trim()
 $started = Get-Date -Format 'yyyy-MM-dd HH:mm:ss zzz'
-$evidence = Join-Path $PSScriptRoot 'docs\evidence\sonarqube'
+$evidence = $PSScriptRoot
 New-Item -ItemType Directory -Force -Path $evidence | Out-Null
 $buildLog = Join-Path $evidence 'dotnet-build.txt'
 

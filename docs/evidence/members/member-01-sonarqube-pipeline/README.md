@@ -6,11 +6,16 @@ Deliverable: Output 01, SonarQube CI/CD Pipeline Configuration & Execution Evide
 
 | File | What it is |
 |---|---|
-| [`scan.ps1`](../../../../scan.ps1) | Pipeline step: begin, restore, build, end |
-| [`sonar-how-we-scanned.md`](../../sonarqube/sonar-how-we-scanned.md) | How the scan was set up and run |
-| [`scan-run.txt`](../../sonarqube/scan-run.txt) | Run record: branch, commit, date, versions |
-| [`dotnet-build.txt`](../../sonarqube/dotnet-build.txt) | Build log from the scan |
-| [`sonar-issues.csv`](../../sonarqube/sonar-issues.csv) | Issue export, SQ-001 to SQ-050 (handed to Member 2) |
-| [`sq-dashboard.png`](../../screenshots/sq-dashboard.png), [`sq-quality-gate.png`](../../screenshots/sq-quality-gate.png) | Dashboard and quality gate screenshots |
+| [`scan.ps1`](scan.ps1) | Pipeline step: begin, restore, build, end |
+| [`sonar-how-we-scanned.md`](sonar-how-we-scanned.md) | How the scan was set up and run |
+| [`scan-run.txt`](scan-run.txt) | Run record: branch, commit, date, versions |
+| [`dotnet-build.txt`](dotnet-build.txt) | Build log from the scan |
+| [`sonar-issues.csv`](sonar-issues.csv) | Issue export, SQ-001 to SQ-050 (handed to Member 2) |
+| [`sq-dashboard.png`](sq-dashboard.png), [`sq-quality-gate.png`](sq-quality-gate.png) | Dashboard and quality gate screenshots |
 
-Put any extra notes or drafts for this part in this folder.
+All Member 1 files are in this folder. To run the scan again, from the repository root:
+
+```powershell
+$env:SONAR_TOKEN = '<project token>'
+.\docs\evidence\members\member-01-sonarqube-pipeline\scan.ps1
+```

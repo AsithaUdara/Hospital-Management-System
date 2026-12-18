@@ -2,16 +2,16 @@
 
 IS4660 Mini Project, Group 05, Phase 3 Secure Coding. Review date 2026-12-18.
 
-Word versions for submission: `Phase3-Output02-SonarQube-SAST-Report.docx` and `Phase3-Output03-SAST-Findings-Analysis-Code-Review.docx` in this folder.
+Word versions for submission: `Phase3-Output02-SonarQube-SAST-Report.docx` and `Phase3-Output03-SAST-Findings-Analysis-Code-Review.docx` in this folder (`docs/evidence/members/member-02-sast-analysis/`).
 
 ## 1. Input
 
 | Item | Value |
 |---|---|
-| Scan | Local SonarQube Community Build 26.12, project `Hospital-Management-System` (see `../sonarqube/sonar-how-we-scanned.md`) |
+| Scan | Local SonarQube Community Build 26.12, project `Hospital-Management-System` (see `../member-01-sonarqube-pipeline/sonar-how-we-scanned.md`) |
 | Commit analysed | `31b62c00141268330538485f9a8d57101e348725` (`dev`, after PR #6) |
-| Issue export | `../sonarqube/sonar-issues.csv`, SQ-001 to SQ-050 |
-| Per-finding review | `../sonarqube/sonar-review.csv` |
+| Issue export | `../member-01-sonarqube-pipeline/sonar-issues.csv`, SQ-001 to SQ-050 |
+| Per-finding review | `sonar-review.csv` |
 
 Only Member 1's export was used. No findings were added beyond it.
 
@@ -75,7 +75,7 @@ Priority: P1 fix before release, P2 next sprint, P3 clean-up when the code is ne
 - **P3:** SQ-001 to 003, 014, 015, 019, 020, 021 to 042, 044 to 050; optionally refactor SQ-008 to 012.
 - **No action:** SQ-004 (mark False Positive in SonarQube), SQ-013, 017, 018, 043.
 
-Details: `../sonarqube/member5-handoff.md`.
+Details: `member5-handoff.md`.
 
 ## 7. Changes from the first-pass review
 

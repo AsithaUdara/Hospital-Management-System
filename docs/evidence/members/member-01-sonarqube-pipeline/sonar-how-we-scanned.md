@@ -27,7 +27,7 @@ Run date: 2026-12-18.
 
 ## Pipeline step
 
-The scan is the committed script `scan.ps1` in the repository root. It runs:
+The scan is the committed script `scan.ps1` in this folder (`docs/evidence/members/member-01-sonarqube-pipeline/`). It builds from the repository root and runs:
 
 1. Pre-checks: `SONAR_TOKEN` is set, the scanner is installed, the server answers `UP`.
 2. `dotnet-sonarscanner begin` with the project key, host URL, exclusions, and the commit SHA as the analysis version.
@@ -37,7 +37,7 @@ The scan is the committed script `scan.ps1` in the repository root. It runs:
 
 The token is a SonarQube project token held only in the `SONAR_TOKEN` environment variable of the shell that runs the scan. It is never written to a file or committed.
 
-Why a script and not GitHub Actions: GitHub-hosted runners cannot reach a SonarQube server on `localhost`. A self-hosted runner on a personal PC was rejected because, on a public repository, a pull request from a fork could run code on that PC. The script is the repeatable pipeline step; any team member with the server running can reproduce the scan with `.\scan.ps1`.
+Why a script and not GitHub Actions: GitHub-hosted runners cannot reach a SonarQube server on `localhost`. A self-hosted runner on a personal PC was rejected because, on a public repository, a pull request from a fork could run code on that PC. The script is the repeatable pipeline step; any team member with the server running can reproduce the scan with `.\docs\evidence\members\member-01-sonarqube-pipeline\scan.ps1` from the repository root.
 
 ## Results (from the SonarQube server, not edited)
 
@@ -66,11 +66,11 @@ For comparison, the earlier SonarCloud attempt (now abandoned and deleted) repor
 | `scan-run.txt` | Run record written by `scan.ps1` |
 | `dotnet-build.txt` | Build output from the scan |
 | `sonar-issues.csv` | All 50 issues exported from the server API, numbered SQ-001 to SQ-050 (sorted by severity, then file and line), with SonarQube issue keys |
-| `sonar-review.csv` | Member 2 review of every finding against the source |
-| `member5-handoff.md` | Prioritised list for the action plan |
-| `../screenshots/sq-dashboard.png` | Project summary, Overall Code: gate Passed, Security A (0), Reliability E (12), Maintainability A (41), analysed commit `31b62c0` |
-| `../screenshots/sq-quality-gate.png` | The Sonar way gate definition: all four conditions are "Conditions on New Code", which is why the first analysis had nothing to evaluate. (SonarQube redirects the New Code tab to Overall Code when there is no new code, so that tab cannot be captured.) |
-| `../screenshots/sq-issues.png` | Issues list: 50 issues, sorted by priority, SQ-004 (CSS blocker) at the top |
+| `../member-02-sast-analysis/sonar-review.csv` | Member 2 review of every finding against the source |
+| `../member-02-sast-analysis/member5-handoff.md` | Prioritised list for the action plan |
+| `sq-dashboard.png` | Project summary, Overall Code: gate Passed, Security A (0), Reliability E (12), Maintainability A (41), analysed commit `31b62c0` |
+| `sq-quality-gate.png` | The Sonar way gate definition: all four conditions are "Conditions on New Code", which is why the first analysis had nothing to evaluate. (SonarQube redirects the New Code tab to Overall Code when there is no new code, so that tab cannot be captured.) |
+| `../member-02-sast-analysis/sq-issues.png` | Issues list: 50 issues, sorted by priority, SQ-004 (CSS blocker) at the top |
 
 ## Limitations
 

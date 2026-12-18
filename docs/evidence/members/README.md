@@ -1,17 +1,6 @@
 # Member folders (Phase 3: Secure Coding)
 
-Each member has one folder for their own working files: notes, drafts,
-their own screenshots and anything else that supports their part.
-
-Final deliverables still go in the shared paths the team guide agreed on,
-so Member 5 and Member 6 can find everything in one place:
-
-| Shared path | Content |
-|---|---|
-| `docs/evidence/sonarqube/` | SonarQube scan evidence and exports |
-| `docs/evidence/zap/` | ZAP report and exports |
-| `docs/evidence/screenshots/` | Screenshots used in the reports |
-| `docs/evidence/reports/` | Final reports (markdown and Word) |
+Each member keeps all of their Phase 3 work in their own folder: final deliverables, evidence, screenshots, notes and drafts. Members who build on someone else's work read it from that member's folder (for example, Member 2 reads the issue export from Member 1's folder).
 
 | Folder | Member | Role |
 |---|---|---|
